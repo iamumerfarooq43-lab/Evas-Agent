@@ -1,0 +1,26 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Secrets & personal data (see backend/.gitignore too)
+.env
+**/.env
+backend/browser_profile/
+backend/data/
+backend/output/
+backend/logs/
+backend/config/google_credentials.json
+backend/config/google_token.json
+backend/config/contacts.json
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

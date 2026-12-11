@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merry Voice Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Colors: VS Code "Dark Modern" greys + VS Code blue + Claude orange */
+:root{
+  --bg:#1F1F1F; --bg-deep:#181818; --panel:#252526; --panel-2:#2A2A2B; --hover:#2D2E30;
+  --border:#2B2B2B; --border-2:#3C3C3C;
+  --text:#E4E4E4; --text-2:#CCCCCC; --muted:#9D9D9D;
+  --blue:#0078D4; --blue-hi:#4DAAFC; --blue-soft:rgba(0,120,212,.18);
+  --claude:#D97757; --claude-hi:#E8957A; --claude-soft:rgba(217,119,87,.15);
+  --green:#89D185; --yellow:#E2C08D; --red:#F48771;
+  --radius:12px; --mono:'JetBrains Mono',Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text-2);font:14px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Dark scrollbars (no white bars). Thumb shows brighter on hover, like VS Code. */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(121,121,121,.28);border-radius:10px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(160,160,160,.5);background-clip:content-box}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#4a4a4a transparent}}
+
+.app{height:100vh;display:grid;grid-template-rows:48px 1fr 24px}
+
+/* Header */
+header{display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;background:var(--bg-deep);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--text);white-space:nowrap}
+.brand-dot{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--claude-hi),var(--claude) 55%,#8a3d26);box-shadow:0 0 12px rgba(217,119,87,.6)}
+.brand small{font-weight:400;color:var(--muted)}
+.search{flex:1;max-width:520px;margin:0 auto;height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel);color:var(--muted);font-size:13px;text-align:left}
+.search:hover{border-color:#555}
+.search span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+kbd{font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--border-2);background:var(--bg-deep);color:var(--muted);white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12px;border:1px solid var(--border-2);color:var(--text-2);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.layout-btns{display:flex;gap:2px;margin-left:4px}
+.lbtn{width:34px;height:34px;border:0;border-radius:6px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.lbtn:hover{background:var(--hover);color:var(--text)}
+.lbtn[aria-pressed="true"]{color:var(--text)}
+.lbtn[aria-pressed="true"] .fillpart{fill:currentColor}
+
+/* Body layout */
+.body{display:flex;min-height:0;position:relative;--lw:280px;--rw:320px}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing *{transition:none!important}
+.activity{width:52px;flex:0 0 52px;background:var(--bg-deep);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;z-index:6}
+.act{width:44px;height:44px;border:0;background:none;color:var(--muted);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative}
+.act:hover{color:var(--text)}
+.act.on{color:var(--text)}
+.act.on::before{content:"";position:absolute;left:-4px;top:10px;bottom:10px;width:2px;background:var(--claude);border-radius:2px}
+.act .badge{position:absolute;top:6px;right:6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--blue);color:#fff;font-size:10px;font-weight:700;line-height:16px}
+.act .badge:empty{display:none}
+.act-spacer{flex:1}
+
+/* Panels */
+.sidebar{width:var(--lw);flex:0 0 var(--lw);background:var(--bg-deep);border-right:1px solid var(--border);display:flex;flex-direction:column;min-width:0}
+.side{width:var(--rw);flex:0 0 var(--rw);background:var(--bg-deep);border-left:1px solid var(--border);display:flex;flex-direction:column;min-width:0}
+.l-closed .sidebar,.l-closed #resizeL{display:none}
+.r-closed .side,.r-closed #resizeR{display:none}
+.p-head{height:40px;flex:0 0 40px;display:flex;align-items:center;gap:6px;padding:0 6px 0 14px;border-bottom:1px solid var(--border)}
+.p-head h2{flex:1;margin:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-btn{width:28px;height:28px;border:0;border-radius:6px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.p-btn:hover{background:var(--hover);color:var(--text)}
+.p-body{flex:1;min-height:0;overflow-y:auto;padding:12px}
+.view[hidden]{display:none}
+
+/* Resize handles (drag, double-click to reset, arrow keys) */
+.sash{flex:0 0 5px;margin:0 -2px;position:relative;z-index:5;cursor:col-resize;touch-action:none}
+.sash::after{content:"";position:absolute;top:0;bottom:0;left:2px;width:1px;background:transparent;transition:background .15s .1s,width .15s .1s,left .15s .1s}
+.sash:hover::after,.sash.drag::after,.sash:focus-visible::after{background:var(--blue);width:3px;left:1px}
+.sash:focus-visible{outline:none}
+.sash.snap::after{background:var(--claude)}
+
+.main{flex:1;min-width:280px;display:flex;flex-direction:column}
+.stage{position:relative;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;padding:18px 16px 8px;border-bottom:1px solid var(--border);background:radial-gradient(ellipse 60% 70% at 50% 40%,rgba(217,119,87,.07),transparent 70%);transition:padding .4s var(--ease)}
+#orb{width:230px;height:230px;display:block;transition:width .45s var(--ease),height .45s var(--ease)}
+.stage-info{display:flex;flex-direction:column;align-items:center;min-width:0}
+.state{margin-top:-4px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);min-height:22px}
+.state b{color:var(--text);font-weight:600}
+.live{font-family:var(--mono);font-size:13px;color:var(--muted);min-height:20px;text-align:center;max-width:620px;padding:0 8px}
+.suggest{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.sugg{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border-2);background:var(--panel);font-size:13px;color:var(--text-2);display:inline-flex;align-items:center;gap:7px;transition:border-color .2s,background .2s}
+.sugg:hover{border-color:var(--claude);background:var(--claude-soft);color:var(--text)}
+.sugg:disabled{opacity:.45;cursor:default}
+.stage-toggle{position:absolute;top:10px;right:12px;width:36px;height:36px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel);color:var(--muted);display:none;align-items:center;justify-content:center}
+.stage-toggle:hover{color:var(--text);background:var(--hover)}
+.stage-toggle svg{transition:transform .3s}
+.stage.has-chat .stage-toggle{display:flex}
+.stage.compact{flex-direction:row;justify-content:flex-start;gap:12px;padding:8px 60px 8px 16px}
+.stage.compact #orb{width:56px;height:56px}
+.stage.compact .stage-info{align-items:flex-start;min-width:0;flex:1}
+.stage.compact .state{margin:0}
+.stage.compact .live{text-align:left;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-height:0}
+.stage.compact .live:empty{display:none}
+.stage.compact .suggest{display:none}
+.stage.compact .stage-toggle{top:50%;transform:translateY(-50%)}
+.stage.compact .stage-toggle svg{transform:rotate(180deg)}
+
+/* Chat feed + scroll-to-bottom button */
+.feed-wrap{flex:1;min-height:0;position:relative}
+.feed{position:absolute;inset:0;overflow-y:auto;padding:20px 16px 72px}
+.feed::-webkit-scrollbar-thumb{background:transparent;background-clip:content-box}
+.feed:hover::-webkit-scrollbar-thumb{background:rgba(121,121,121,.32);background-clip:content-box}
+.feed::-webkit-scrollbar-thumb:hover{background:rgba(217,119,87,.6);background-clip:content-box}
+.feed-inner{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.empty{color:var(--muted);text-align:center;padding:24px 0;font-size:13px}
+.to-bottom{position:absolute;left:50%;bottom:16px;transform:translate(-50%,20px) scale(.9);opacity:0;pointer-events:none;height:40px;min-width:40px;padding:0 12px;border-radius:999px;border:1px solid rgba(217,119,87,.55);background:rgba(37,37,38,.88);backdrop-filter:blur(8px);color:var(--text);display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 4px rgba(217,119,87,.08);transition:opacity .25s,transform .3s var(--ease),background .2s}
+.to-bottom.show{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+.to-bottom:hover{background:var(--claude);border-color:var(--claude);color:#1F1F1F}
+.to-bottom svg{animation:bob 1.6s ease-in-out infinite}
+.to-bottom .cnt{display:none}
+.to-bottom.has-new .cnt{display:inline}
+.to-bottom.has-new{padding:0 14px 0 12px}
+
+.msg{display:flex;gap:10px;animation:rise .45s var(--ease) both}
+.msg.user{justify-content:flex-end}
+.bubble{max-width:80%;padding:10px 14px;border-radius:14px;line-height:1.55;overflow-wrap:anywhere}
+.user .bubble{background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+.agent .bubble{background:var(--panel);border:1px solid var(--border-2);color:var(--text);border-bottom-left-radius:4px}
+.avatar{width:28px;height:28px;flex:0 0 28px;border-radius:50%;margin-top:4px;background:radial-gradient(circle at 35% 35%,var(--claude-hi),var(--claude) 55%,#8a3d26)}
+.meta{font-size:11px;opacity:.75;margin-top:4px}
+.tool-run{align-self:flex-start;margin-left:38px;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--bg-deep);border:1px solid var(--border);font-family:var(--mono);font-size:12px;color:var(--muted);animation:rise .3s both;max-width:calc(100% - 38px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tool-run .name{color:var(--blue-hi)}
+.tool-run.done .spin{display:none}
+.tool-run .ok{display:none;color:var(--green)}
+.tool-run.done .ok{display:inline}
+.spin{width:12px;height:12px;flex:0 0 12px;border:2px solid var(--border-2);border-top-color:var(--claude);border-radius:50%;animation:spin .8s linear infinite}
+
+.card{margin-left:38px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--border-2);overflow:hidden;animation:rise .55s var(--ease) both;max-width:620px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.card-b{padding:14px}
+.map{height:180px;position:relative;background:#1A1D21;overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.route{stroke-dasharray:640;stroke-dashoffset:640;animation:draw 1.6s .2s ease forwards}
+.stats{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end}
+.stat b{display:block;font-size:26px;color:var(--text);font-weight:700;letter-spacing:-.02em}
+.stat span{font-size:12px;color:var(--muted)}
+.places{display:flex;flex-direction:column;gap:4px;font-size:13px;margin-bottom:12px}
+.places i{font-style:normal;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+.btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel-2);color:var(--text);font-size:13px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover{background:#1484DA}
+.btn.full{width:100%}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.sticky{width:250px;margin-left:38px;padding:16px 16px 18px;border-radius:4px;background:#F7E58A;color:#3B3405;box-shadow:0 10px 30px rgba(0,0,0,.45);transform:rotate(-1.5deg);animation:pop .5s cubic-bezier(.2,1.4,.4,1) both;line-height:1.7;white-space:pre-line}
+.sticky small{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:#7A6A0C;margin-bottom:4px}
+.confirm{border-color:rgba(217,119,87,.5)}
+.confirm .card-h{color:var(--claude-hi);background:var(--claude-soft)}
+.mail-row{font-size:13px;margin-bottom:4px}
+.mail-row b{color:var(--text);font-weight:600}
+.mail-body{margin-top:8px;padding:10px 12px;border-radius:8px;background:var(--bg-deep);color:var(--text-2);font-size:13px}
+.result{margin-top:12px;font-size:13px;font-weight:600}
+.brief-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.brief-grid div{padding:12px;border-radius:8px;background:var(--bg-deep);border:1px solid var(--border)}
+.brief-grid b{display:block;font-size:22px;color:var(--text)}
+.brief-grid span{font-size:12px;color:var(--muted)}
+.job{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.job:last-child{border-bottom:0}
+.job-t{flex:1;min-width:0}
+.job-t b{display:block;color:var(--text);font-weight:600;font-size:13px}
+.job-t span{font-size:12px;color:var(--muted)}
+.score{font-family:var(--mono);font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px}
+.score.hi{background:rgba(137,209,133,.14);color:var(--green)}
+.score.mid{background:rgba(226,192,141,.14);color:var(--yellow)}
+
+/* Code card (VS Code + browser output) */
+.steps{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px}
+.steps li{display:flex;align-items:center;gap:6px;color:var(--text-2);opacity:0;animation:rise .35s both}
+.steps li::before{content:"✓";display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:rgba(137,209,133,.16);color:var(--green);font-size:10px;font-weight:700}
+.steps li:nth-child(2){animation-delay:.25s}.steps li:nth-child(3){animation-delay:.5s}.steps li:nth-child(4){animation-delay:.75s}
+.code-view{border-radius:8px;border:1px solid var(--border);background:#1E1E1E;overflow:hidden}
+.code-tabs{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;background:var(--bg-deep);border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)}
+.ctab{display:inline-flex;align-items:center;gap:6px;height:100%;padding:0 10px;margin-left:-10px;background:#1E1E1E;color:var(--text);border-top:1px solid var(--claude)}
+.ctab i{width:8px;height:8px;border-radius:2px;background:#E8957A}
+.code-tabs .path{margin-left:auto;font-family:var(--mono);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.code-view pre{margin:0;padding:10px 0;max-height:220px;overflow:auto;font:12px/1.6 var(--mono);color:#D4D4D4;counter-reset:ln}
+.code-view pre span.l{display:block;padding:0 12px 0 0;white-space:pre}
+.code-view pre span.l::before{counter-increment:ln;content:counter(ln);display:inline-block;width:34px;margin-right:12px;text-align:right;color:#6E7681}
+.code-view .t{color:#569CD6}.code-view .s{color:#CE9178}
+.browser{margin-top:10px;border-radius:8px;border:1px solid var(--border);overflow:hidden;background:#fff}
+.bbar{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;background:var(--panel-2);border-bottom:1px solid var(--border)}
+.bbar .dots{display:flex;gap:5px}.bbar .dots i{width:9px;height:9px;border-radius:50%;background:#555}
+.bbar .url{flex:1;min-width:0;height:20px;padding:0 8px;border-radius:5px;background:var(--bg-deep);color:var(--muted);font:11px/20px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.browser iframe{display:block;width:100%;height:200px;border:0;background:#fff}
+.out-ok{margin-top:8px;font-size:12px;color:var(--green);font-family:var(--mono)}
+textarea.inp{height:76px;padding:8px 10px;resize:vertical;line-height:1.5}
+.check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer}
+.check input{width:16px;height:16px;accent-color:var(--blue)}
+
+/* Composer */
+.composer{padding:12px 16px 14px;border-top:1px solid var(--border);background:var(--bg-deep)}
+.composer-inner{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.field{flex:1;min-width:0;height:48px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;border-radius:12px;border:1px solid var(--border-2);background:var(--panel)}
+.field:focus-within{border-color:var(--blue)}
+.field input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--text);font-size:14px}
+.field input::placeholder{color:var(--muted)}
+.icon-btn{width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.icon-btn:hover{background:var(--hover);color:var(--text)}
+.mic{width:56px;height:56px;flex:0 0 56px;border-radius:50%;border:0;color:#fff;display:flex;align-items:center;justify-content:center;background:var(--claude);box-shadow:0 6px 20px rgba(217,119,87,.35);transition:transform .15s,background .2s}
+.mic:hover{transform:scale(1.05)}
+.mic.on{background:#C4553A;animation:ring 1.4s ease-out infinite}
+
+/* Sidebar content */
+.inp{width:100%;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel);color:var(--text);outline:none}
+.inp:focus{border-color:var(--blue)}
+.inp::placeholder{color:var(--muted)}
+.lbl{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+.group-t{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:14px 2px 6px}
+.group-t:first-child{margin-top:2px}
+.list{display:flex;flex-direction:column;gap:2px}
+.item{width:100%;display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:0;border-radius:8px;background:none;text-align:left;color:var(--text-2)}
+.item:hover{background:var(--hover)}
+.item.sel{background:var(--blue-soft);color:var(--text)}
+.item .ico{color:var(--muted);margin-top:2px;flex:0 0 auto}
+.item .grow{flex:1;min-width:0}
+.item .title{display:block;color:var(--text);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sub{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .time{font-size:11px;color:var(--muted);white-space:nowrap}
+.mail{position:relative;padding-left:20px}
+.mail.unread::before{content:"";position:absolute;left:7px;top:14px;width:6px;height:6px;border-radius:50%;background:var(--blue-hi)}
+.mail.unread .title{font-weight:600}
+.star{border:0;background:none;color:var(--muted);padding:2px;border-radius:4px;line-height:0}
+.star.on{color:var(--yellow)}
+.star:hover{color:var(--text)}
+.tabs{display:flex;gap:2px;padding:3px;border-radius:8px;background:var(--panel);border:1px solid var(--border);margin-bottom:10px}
+.tab{flex:1;height:28px;border:0;border-radius:6px;background:none;color:var(--muted);font-size:12px;font-weight:500}
+.tab.on{background:var(--hover);color:var(--text)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:12px}
+.day{border:0;border-radius:8px;background:none;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:11px;position:relative}
+.day b{font-size:15px;color:var(--text-2);font-weight:600}
+.day:hover{background:var(--hover)}
+.day.today b{color:var(--claude-hi)}
+.day.sel{background:var(--blue-soft)}
+.day.sel b{color:var(--text)}
+.day.has::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--blue-hi);position:absolute;bottom:3px}
+.ev{display:flex;gap:10px;padding:8px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--border);margin-bottom:6px;border-left-width:1px}
+.ev .tm{font-family:var(--mono);font-size:12px;color:var(--blue-hi);width:44px;flex:0 0 44px}
+.ev b{display:block;color:var(--text);font-weight:500;font-size:13px}
+.ev span{font-size:12px;color:var(--muted)}
+.row{display:flex;gap:6px}
+.stickies{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.mini-sticky{min-height:96px;padding:10px;border-radius:3px;background:#F7E58A;color:#3B3405;font-size:12px;line-height:1.5;white-space:pre-line;box-shadow:0 4px 12px rgba(0,0,0,.35);border:0;text-align:left;overflow:hidden;animation:pop .4s both}
+.mini-sticky:nth-child(3n+2){background:#F3C6D6;color:#4A1D2C}
+.mini-sticky:nth-child(3n){background:#BFE3C8;color:#18391F}
+.mini-sticky:hover{transform:rotate(-1deg) scale(1.03)}
+.swap{width:36px;height:36px;flex:0 0 36px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel);color:var(--muted);display:flex;align-items:center;justify-content:center;align-self:flex-end}
+.swap:hover{color:var(--text)}
+.modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.mode{height:40px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel);color:var(--muted);display:flex;align-items:center;justify-content:center}
+.mode.on{border-color:var(--blue);color:var(--text);background:var(--blue-soft)}
+.bar{height:4px;border-radius:2px;background:var(--border-2);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--green);border-radius:2px}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--text-2)}
+.setting small{display:block;color:var(--muted);font-size:12px}
+.switch{position:relative;width:36px;height:20px;flex:0 0 36px}
+.switch input{appearance:none;-webkit-appearance:none;width:100%;height:100%;margin:0;border-radius:999px;background:#3C3C3C;cursor:pointer;transition:background .2s}
+.switch input:checked{background:var(--blue)}
+.switch i{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;pointer-events:none;transition:transform .2s var(--ease)}
+.switch input:checked+i{transform:translateX(16px)}
+.sel-inp{height:32px;padding:0 8px;border-radius:6px;border:1px solid var(--border-2);background:var(--panel);color:var(--text);max-width:150px}
+input[type=range]{accent-color:var(--claude);width:120px}
+
+/* Right panel content */
+.box{border-radius:10px;background:var(--panel);border:1px solid var(--border);padding:12px;margin-bottom:12px}
+.box-t{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between}
+.event b{display:block;color:var(--text);font-size:15px}
+.countdown{font-family:var(--mono);color:var(--claude-hi);font-size:12px}
+.rem{display:flex;gap:10px;padding:4px 0;font-size:13px}
+.rem span:first-child{font-family:var(--mono);color:var(--blue-hi);width:62px;flex:0 0 62px}
+.todo{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13px;cursor:pointer}
+.todo input{width:16px;height:16px;accent-color:var(--blue)}
+.todo input:checked+span{text-decoration:line-through;color:var(--muted)}
+.log{font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto}
+.log div{display:flex;gap:8px;animation:rise .3s both}
+.log time{color:var(--muted)}
+.log .t{color:var(--blue-hi)}
+.log .w{color:var(--yellow)}
+.log .g{color:var(--green)}
+
+/* Status bar */
+.status{display:flex;align-items:center;gap:14px;padding:0 10px;background:var(--bg-deep);border-top:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.status .remote{background:var(--claude);color:#1F1F1F;font-weight:600;padding:0 10px;height:100%;display:flex;align-items:center;margin-left:-10px}
+.status .grow{flex:1}
+
+/* Command palette */
+.palette-wrap{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;justify-content:center;align-items:flex-start;padding:72px 16px 16px;z-index:20}
+.palette-wrap.open{display:flex}
+.palette{width:100%;max-width:560px;background:var(--panel);border:1px solid var(--border-2);border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden;animation:rise .2s both}
+.palette input{width:100%;height:44px;border:0;border-bottom:1px solid var(--border-2);background:var(--bg-deep);padding:0 14px;outline:none;color:var(--text)}
+.palette ul{list-style:none;margin:0;padding:6px;max-height:340px;overflow-y:auto}
+.palette li button{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:6px;background:none;text-align:left;color:var(--text-2);font-size:13px}
+.palette li button.sel,.palette li button:hover{background:var(--blue-soft);color:var(--text)}
+.palette li small{margin-left:auto;font-family:var(--mono);color:var(--muted);font-size:11px}
+
+.toast{position:fixed;left:50%;bottom:40px;transform:translate(-50%,20px);opacity:0;padding:8px 14px;border-radius:8px;background:var(--panel);border:1px solid var(--border-2);color:var(--text);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:all .3s var(--ease);pointer-events:none;z-index:30}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:rotate(-6deg) scale(.85)}to{opacity:1;transform:rotate(-1.5deg) scale(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes bob{0%,100%{transform:translateY(-1px)}50%{transform:translateY(2px)}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(217,119,87,.55),0 6px 20px rgba(217,119,87,.35)}100%{box-shadow:0 0 0 18px rgba(217,119,87,0),0 6px 20px rgba(217,119,87,.35)}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* Narrow screens: panels float over the chat instead of squeezing it */
+@media (max-width:1100px){
+  .side{position:absolute;right:0;top:0;bottom:0;z-index:8;box-shadow:-12px 0 32px rgba(0,0,0,.5)}
+  #resizeR{display:none!important}
+}
+@media (max-width:760px){
+  .sidebar{position:absolute;left:52px;top:0;bottom:0;z-index:8;box-shadow:12px 0 32px rgba(0,0,0,.5);max-width:calc(100% - 64px)}
+  #resizeL{display:none!important}
+  .side{max-width:calc(100% - 64px)}
+}
+@media (max-width:640px){
+  .search span,.search kbd,.hide-sm{display:none}
+  .search{flex:0 0 auto;margin:0 0 0 auto;width:34px;justify-content:center;padding:0}
+  #orb{width:170px;height:170px}
+  .card,.sticky,.tool-run{margin-left:0}
+  .tool-run{max-width:100%}
+  .avatar{display:none}
+  .brief-grid{grid-template-columns:1fr}
+  .bubble{max-width:90%}
+  .main{min-width:0}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Merry <small class="hide-sm">· voice agent</small></div>
+    <button class="search" id="openPalette" aria-label="Open command palette">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <span>Ask Merry or run a command…</span><kbd>Ctrl K</kbd>
+    </button>
+    <span class="chip hide-sm"><span class="dot"></span>Online · Groq</span>
+    <div class="layout-btns">
+      <button class="lbtn" id="toggleL" aria-label="Toggle left panel (Ctrl+B)" title="Toggle left panel (Ctrl+B)" aria-pressed="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><rect class="fillpart" x="3" y="4" width="6" height="16" rx="2" fill="none"></rect></svg>
+      </button>
+      <button class="lbtn" id="toggleR" aria-label="Toggle right panel (Ctrl+Alt+B)" title="Toggle right panel (Ctrl+Alt+B)" aria-pressed="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><rect class="fillpart" x="15" y="4" width="6" height="16" rx="2" fill="none"></rect></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="body" id="body">
+    <nav class="activity" aria-label="Sections">
+      <button class="act" data-view="chat" aria-label="Chats" title="Chats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg></button>
+      <button class="act" data-view="email" aria-label="Email" title="Email"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg><span class="badge" id="mailBadge"></span></button>
+      <button class="act" data-view="calendar" aria-label="Calendar" title="Calendar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></button>
+      <button class="act" data-view="notes" aria-label="Notes and sticky notes" title="Notes & sticky notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v11l-5 5H4z"></path><path d="M15 20v-5h5"></path></svg></button>
+      <button class="act" data-view="maps" aria-label="Maps" title="Maps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"></path><path d="M9 4v14M15 6v14"></path></svg></button>
+      <button class="act" data-view="jobs" aria-label="Jobs" title="Jobs"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+      <button class="act" data-view="code" aria-label="Code with VS Code" title="Code with VS Code"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"></path></svg></button>
+      <span class="act-spacer"></span>
+      <button class="act" data-view="settings" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg></button>
+    </nav>
+
+    <!-- LEFT PANEL -->
+    <aside class="sidebar" id="sidebar" aria-labelledby="sideTitle">
+      <div class="p-head">
+        <h2 id="sideTitle">Chats</h2>
+        <button class="p-btn" id="sideAction" aria-label="New chat" title="New chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        <button class="p-btn" id="closeL" aria-label="Close left panel" title="Close panel (Ctrl+B)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="p-body">
+
+        <section class="view" data-view="chat">
+          <label class="sr" for="chatSearch">Search chats</label>
+          <input class="inp" id="chatSearch" placeholder="Search chats…">
+          <div id="chatList"></div>
+        </section>
+
+        <section class="view" data-view="email" hidden>
+          <div class="tabs" role="tablist" aria-label="Mail folder">
+            <button class="tab on" data-folder="inbox" role="tab" aria-selected="true">Inbox</button>
+            <button class="tab" data-folder="unread" role="tab" aria-selected="false">Unread</button>
+            <button class="tab" data-folder="starred" role="tab" aria-selected="false">Starred</button>
+          </div>
+          <div class="list" id="mailList"></div>
+          <button class="btn full" style="margin-top:12px" id="composeBtn">Ask Merry to write an email</button>
+        </section>
+
+        <section class="view" data-view="calendar" hidden>
+          <div class="week" id="week"></div>
+          <div class="group-t" id="dayTitle">Today</div>
+          <div id="events"></div>
+          <div class="group-t">Add event</div>
+          <form id="eventForm">
+            <label class="sr" for="evTitle">Event title</label>
+            <input class="inp" id="evTitle" placeholder="e.g. Call with client" required>
+            <div class="row" style="margin-top:6px">
+              <label class="sr" for="evTime">Time</label>
+              <input class="inp" id="evTime" type="time" value="15:00" style="flex:1">
+              <button class="btn primary" type="submit">Add</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="view" data-view="notes" hidden>
+          <div class="tabs" role="tablist" aria-label="Note type">
+            <button class="tab on" data-ntab="sticky" role="tab" aria-selected="true">Sticky notes</button>
+            <button class="tab" data-ntab="notes" role="tab" aria-selected="false">My notes</button>
+          </div>
+          <div id="stickyPane">
+            <form id="stickyForm" class="row" style="margin-bottom:10px">
+              <label class="sr" for="stickyText">New sticky note</label>
+              <input class="inp" id="stickyText" placeholder="Write a new sticky note…" required>
+              <button class="btn primary" type="submit">Add</button>
+            </form>
+            <div class="stickies" id="stickies"></div>
+          </div>
+          <div id="notesPane" hidden>
+            <label class="sr" for="noteSearch">Search notes</label>
+            <input class="inp" id="noteSearch" placeholder="Search notes by meaning…">
+            <div class="list" id="noteList" style="margin-top:8px"></div>
+          </div>
+        </section>
+
+        <section class="view" data-view="maps" hidden>
+          <form id="routeForm">
+            <div class="row">
+              <div style="flex:1;min-width:0">
+                <label class="lbl" for="pick" style="margin-top:0">Pick-up</label>
+                <input class="inp" id="pick" value="Gulberg, Lahore" required>
+                <label class="lbl" for="drop">Drop-off</label>
+                <input class="inp" id="drop" value="Lahore Airport" required>
+              </div>
+              <button type="button" class="swap" id="swap" aria-label="Swap pick-up and drop-off"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"></path></svg></button>
+            </div>
+            <span class="lbl">Travel by</span>
+            <div class="modes" role="radiogroup" aria-label="Travel mode" id="modes">
+              <button type="button" class="mode on" data-mode="car" role="radio" aria-checked="true" aria-label="Car" title="Car"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16h14v-4l-2-5H7l-2 5z"></path><circle cx="8" cy="17" r="1.5"></circle><circle cx="16" cy="17" r="1.5"></circle></svg></button>
+              <button type="button" class="mode" data-mode="motorbike" role="radio" aria-checked="false" aria-label="Motorbike" title="Motorbike"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="16" r="3"></circle><circle cx="19" cy="16" r="3"></circle><path d="M8 16h5l3-6h-4M14 6h3l2 10"></path></svg></button>
+              <button type="button" class="mode" data-mode="walking" role="radio" aria-checked="false" aria-label="Walking" title="Walking"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"></circle><path d="M10 21l2-6 3 3v3M9 12l2-5 4 2 2 3M11 7l-3 3"></path></svg></button>
+              <button type="button" class="mode" data-mode="bicycle" role="radio" aria-checked="false" aria-label="Bicycle" title="Bicycle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="16" r="3.5"></circle><circle cx="18.5" cy="16" r="3.5"></circle><path d="M5.5 16l4-8h5l4 8M9.5 8l3 8"></path></svg></button>
+              <button type="button" class="mode" data-mode="transit" role="radio" aria-checked="false" aria-label="Bus or train" title="Bus / train"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"></rect><path d="M5 11h14M8 21l1-4M16 21l-1-4"></path></svg></button>
+            </div>
+            <button class="btn primary full" type="submit" style="margin-top:14px">Get route &amp; distance</button>
+          </form>
+          <div class="group-t">Recent routes</div>
+          <div class="list" id="recentRoutes"></div>
+        </section>
+
+        <section class="view" data-view="jobs" hidden>
+          <form id="jobForm">
+            <label class="lbl" for="jobKw" style="margin-top:0">Keywords</label>
+            <input class="inp" id="jobKw" value="Python developer" required>
+            <label class="lbl" for="jobLoc">Location</label>
+            <input class="inp" id="jobLoc" value="Remote">
+            <button class="btn primary full" type="submit" style="margin-top:12px">Find &amp; score jobs</button>
+          </form>
+          <div class="group-t">Top matches for your CV</div>
+          <div class="list" id="jobList"></div>
+          <div class="group-t">Job alerts</div>
+          <div id="alerts"></div>
+        </section>
+
+        <section class="view" data-view="code" hidden>
+          <form id="codeForm">
+            <label class="lbl" for="codeFolder" style="margin-top:0">Folder</label>
+            <input class="inp" id="codeFolder" value="D:\AgentDemo" required>
+            <label class="lbl" for="codeFile">File name</label>
+            <input class="inp" id="codeFile" value="index.html" required>
+            <label class="lbl" for="codeDesc">What should it do?</label>
+            <textarea class="inp" id="codeDesc" required>A landing page with a hero section and an orange button that shows a welcome alert</textarea>
+            <label class="check"><input type="checkbox" id="codeRun" checked> Run it and show the output</label>
+            <button class="btn primary full" type="submit" style="margin-top:12px">Build with VS Code</button>
+          </form>
+          <div class="group-t">Recent projects</div>
+          <div class="list" id="codeProjects"></div>
+        </section>
+
+        <section class="view" data-view="settings" hidden>
+          <div class="group-t">Assistant</div>
+          <div class="setting"><label for="agentName">Assistant name</label><input class="sel-inp" id="agentName" value="Merry"></div>
+          <div class="setting"><span>Wake word<small>Say “Hey <span id="wakeName">Merry</span>” to start</small></span><span class="switch"><input type="checkbox" checked data-setting="Wake word" aria-label="Wake word"><i></i></span></div>
+          <div class="setting"><span>Ask before sending<small>Emails, forms, invites</small></span><span class="switch"><input type="checkbox" checked data-setting="Confirmations" aria-label="Ask before sending"><i></i></span></div>
+          <div class="setting"><span>Daily briefing<small>Every weekday at 9:00</small></span><span class="switch"><input type="checkbox" checked data-setting="Daily briefing" aria-label="Daily briefing"><i></i></span></div>
+          <div class="group-t">Voice</div>
+          <div class="setting"><label for="voiceSel">Voice</label><select class="sel-inp" id="voiceSel" data-setting="Voice"><option>English · Aria</option><option>English · Guy</option><option>Urdu · Uzma</option><option>Urdu · Asad</option></select></div>
+          <div class="setting"><label for="rate">Speaking speed</label><input type="range" id="rate" min="0.7" max="1.5" step="0.1" value="1" data-setting="Speaking speed"></div>
+          <div class="group-t">AI</div>
+          <div class="setting"><label for="modelSel">Model</label><select class="sel-inp" id="modelSel" data-setting="Model"><option>llama-3.3-70b (Groq)</option><option>gpt-4o-mini (OpenAI)</option></select></div>
+          <div class="setting"><label for="toolSel">Tool selection</label><select class="sel-inp" id="toolSel" data-setting="Tool selection"><option>Auto (saves tokens)</option><option>All tools</option></select></div>
+        </section>
+      </div>
+    </aside>
+    <div class="sash" id="resizeL" role="separator" aria-orientation="vertical" aria-label="Resize left panel" tabindex="0" title="Drag to resize · double-click to reset"></div>
+
+    <!-- CENTER -->
+    <main class="main">
+      <section class="stage" id="stage" aria-label="Voice">
+        <canvas id="orb" width="460" height="460" aria-hidden="true"></canvas>
+        <div class="stage-info">
+          <div class="state" aria-live="polite"><span id="stateDot" class="dot"></span><span id="stateText"><b>Ready</b> · tap the mic or say “Hey Merry”</span></div>
+          <div class="live" id="live"></div>
+        </div>
+        <button class="stage-toggle" id="stageToggle" aria-label="Expand voice orb" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+        <div class="suggest">
+          <button class="sugg" data-demo="maps">Route Gulberg to Airport</button>
+          <button class="sugg" data-demo="sticky">Write a sticky note</button>
+          <button class="sugg" data-demo="email">Email Ali the invoice</button>
+          <button class="sugg" data-demo="brief">Brief me on my day</button>
+          <button class="sugg" data-demo="code">Build an HTML page on D drive</button>
+        </div>
+      </section>
+
+      <div class="feed-wrap">
+        <div class="feed" id="feed"><div class="feed-inner" id="feedInner"><div class="empty" id="empty">Your conversation appears here. Try a suggestion above, or open a section from the left.</div></div></div>
+        <button class="to-bottom" id="toBottom" aria-label="Scroll to latest message">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>
+          <span class="cnt" id="newCnt">New messages</span>
+        </button>
+      </div>
+
+      <div class="composer">
+        <form class="composer-inner" id="form">
+          <div class="field">
+            <label for="ask" class="sr">Message</label>
+            <input id="ask" autocomplete="off" placeholder="Type a message, or tap the mic and speak…">
+            <button type="submit" class="icon-btn" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"></path></svg></button>
+          </div>
+          <button type="button" class="mic" id="mic" aria-label="Start talking"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+        </form>
+      </div>
+    </main>
+
+    <div class="sash" id="resizeR" role="separator" aria-orientation="vertical" aria-label="Resize right panel" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <!-- RIGHT PANEL -->
+    <aside class="side" id="right" aria-labelledby="rightTitle">
+      <div class="p-head">
+        <h2 id="rightTitle">Today</h2>
+        <button class="p-btn" id="closeR" aria-label="Close right panel" title="Close panel (Ctrl+Alt+B)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="p-body">
+        <div class="box">
+          <div class="box-t"><span>Next meeting</span><span class="countdown" id="countdown"></span></div>
+          <div class="event"><b>Meeting with Bilal</b>4:00 – 4:30 PM · Google Meet</div>
+        </div>
+        <div class="box">
+          <div class="box-t"><span>Reminders</span><span>2</span></div>
+          <div class="rem"><span>1:00 PM</span><span>Lunch break</span></div>
+          <div class="rem"><span>6:30 PM</span><span>Pay the PTCL bill</span></div>
+        </div>
+        <div class="box">
+          <div class="box-t"><span>To-dos</span><span id="todoCount">2 open</span></div>
+          <label class="todo"><input type="checkbox"><span>Finish voice agent frontend</span></label>
+          <label class="todo"><input type="checkbox"><span>Reply to client email</span></label>
+          <label class="todo"><input type="checkbox" checked><span>Update CV</span></label>
+        </div>
+        <div class="box">
+          <div class="box-t"><span>Activity</span><span>live</span></div>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="status">
+    <span class="remote">● Merry</span>
+    <span id="statusState">Idle</span>
+    <span class="hide-sm">Whisper · base.en</span>
+    <span class="grow"></span>
+    <span class="hide-sm" id="statusModel">llama-3.3-70b</span>
+    <span id="clock"></span>
+  </footer>
+</div>
+
+<div class="palette-wrap" id="paletteWrap">
+  <div class="palette" role="dialog" aria-label="Command palette">
+    <label for="pq" class="sr">Search commands</label>
+    <input id="pq" placeholder="Type a command…">
+    <ul id="plist"></ul>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('merry.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('merry.' + k, JSON.stringify(v)); } catch (e) {} },
+};
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); }
+
+/* ═════════════ Layout: open/close + drag to resize ═════════════ */
+const L = { lw: 280, rw: 320, lMin: 200, lMax: 520, rMin: 240, rMax: 520 };
+const S = Object.assign({ lw: L.lw, rw: L.rw, lOpen: true, rOpen: true, view: 'chat' }, store.get('layout', {}));
+if (innerWidth < 1100) S.rOpen = false;
+if (innerWidth < 760) S.lOpen = false;
+const bodyEl = $('body');
+function applyLayout() {
+  bodyEl.style.setProperty('--lw', S.lw + 'px');
+  bodyEl.style.setProperty('--rw', S.rw + 'px');
+  bodyEl.classList.toggle('l-closed', !S.lOpen);
+  bodyEl.classList.toggle('r-closed', !S.rOpen);
+  $('toggleL').setAttribute('aria-pressed', S.lOpen);
+  $('toggleR').setAttribute('aria-pressed', S.rOpen);
+  $('resizeL').setAttribute('aria-valuenow', S.lw);
+  $('resizeR').setAttribute('aria-valuenow', S.rw);
+  document.querySelectorAll('.act').forEach(b => b.classList.toggle('on', S.lOpen && b.dataset.view === S.view));
+  store.set('layout', S);
+}
+function toggleLeft(force) { S.lOpen = force ?? !S.lOpen; applyLayout(); }
+function toggleRight(force) { S.rOpen = force ?? !S.rOpen; applyLayout(); }
+$('toggleL').onclick = () => toggleLeft();
+$('toggleR').onclick = () => toggleRight();
+$('closeL').onclick = () => toggleLeft(false);
+$('closeR').onclick = () => toggleRight(false);
+
+function makeSash(el, key, dir, min, max, def, openKey) {
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = S[key];
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('drag');
+    document.body.classList.add('resizing');
+    let snap = false;
+    const move = ev => {
+      const w = w0 + dir * (ev.clientX - x0);
+      snap = w < min - 70;                      // drag far enough and it closes, like VS Code
+      el.classList.toggle('snap', snap);
+      S[key] = Math.max(min, Math.min(max, w));
+      applyLayout();
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.classList.remove('drag', 'snap');
+      document.body.classList.remove('resizing');
+      if (snap) { S[openKey] = false; S[key] = def; applyLayout(); toast('Panel closed · use the buttons at the top to reopen'); }
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+  });
+  el.addEventListener('dblclick', () => { S[key] = def; applyLayout(); toast('Panel size reset'); });
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    S[key] = Math.max(min, Math.min(max, S[key] + (e.key === 'ArrowRight' ? 16 : -16) * dir));
+    applyLayout();
+  });
+  el.setAttribute('aria-valuemin', min); el.setAttribute('aria-valuemax', max);
+}
+makeSash($('resizeL'), 'lw', 1, L.lMin, L.lMax, L.lw, 'lOpen');
+makeSash($('resizeR'), 'rw', -1, L.rMin, L.rMax, L.rw, 'rOpen');
+
+/* Left activity bar: click an icon to open its panel; click again to close */
+const TITLES = { chat: 'Chats', email: 'Email', calendar: 'Calendar', notes: 'Notes & sticky notes', maps: 'Maps', jobs: 'Jobs', code: 'Code with VS Code', settings: 'Settings' };
+function showView(v) {
+  S.view = v;
+  document.querySelectorAll('.view').forEach(s => s.hidden = s.dataset.view !== v);
+  $('sideTitle').textContent = TITLES[v];
+  $('sideAction').hidden = v !== 'chat';
+  applyLayout();
+}
+document.querySelectorAll('.act').forEach(b => b.addEventListener('click', () => {
+  const v = b.dataset.view;
+  if (S.view === v && S.lOpen) toggleLeft(false);
+  else { S.lOpen = true; showView(v); }
+}));
+$('sideAction').onclick = () => newChat();
+
+/* ═════════════ Orb ═════════════ */
+const orb = $('orb'), ctx = orb.getContext('2d');
+let mode = 'idle', level = 0, target = 0, t = 0;
+const COLORS = {
+  idle: ['#D97757', '#E8957A', '#4DAAFC'], listening: ['#E8957A', '#D97757', '#F4B18F'],
+  thinking: ['#4DAAFC', '#0078D4', '#D97757'], speaking: ['#D97757', '#4DAAFC', '#E8957A'],
+};
+function blob(cx, cy, r, amp, k, speed, phase, color, alpha) {
+  ctx.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const a = i / 120 * Math.PI * 2;
+    const n = Math.sin(a * k + t * speed + phase) * .6 + Math.sin(a * (k + 2) - t * speed * .7 + phase * 2) * .4;
+    const x = cx + Math.cos(a) * (r + n * amp), y = cy + Math.sin(a) * (r + n * amp);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  const g = ctx.createRadialGradient(cx - r * .3, cy - r * .3, r * .1, cx, cy, r * 1.3);
+  g.addColorStop(0, color + 'FF'); g.addColorStop(.6, color + '99'); g.addColorStop(1, color + '00');
+  ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.fill();
+}
+(function draw() {
+  const W = orb.width, c0 = W / 2;
+  t += mode === 'thinking' ? .045 : .018;
+  if (mode === 'speaking') target = .35 + Math.abs(Math.sin(t * 7)) * .5 * Math.abs(Math.sin(t * 1.9));
+  else if (mode === 'thinking') target = .25;
+  else if (mode === 'idle') target = .06 + Math.sin(t * 1.5) * .03;
+  level += (target - level) * .15;
+  ctx.clearRect(0, 0, W, W);
+  const base = 110 + level * 20, c = COLORS[mode];
+  const glow = ctx.createRadialGradient(c0, c0, base * .5, c0, c0, base * 1.9);
+  glow.addColorStop(0, c[0] + '55'); glow.addColorStop(1, c[0] + '00');
+  ctx.globalAlpha = 1; ctx.fillStyle = glow; ctx.fillRect(0, 0, W, W);
+  ctx.globalCompositeOperation = 'lighter';
+  const amp = 8 + level * 36;
+  blob(c0, c0, base, amp, 3, 1, 0, c[0], .9);
+  blob(c0, c0, base * .92, amp * 1.2, 4, 1.4, 2, c[1], .7);
+  blob(c0, c0, base * .8, amp * 1.4, 5, 1.9, 4, c[2], .55);
+  ctx.globalCompositeOperation = 'source-over';
+  const hl = ctx.createRadialGradient(c0 - base * .35, c0 - base * .45, 0, c0 - base * .35, c0 - base * .45, base * .7);
+  hl.addColorStop(0, 'rgba(255,255,255,.35)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = hl; ctx.beginPath(); ctx.arc(c0, c0, base * .95, 0, Math.PI * 2); ctx.fill();
+  if (mode === 'listening') { ctx.strokeStyle = 'rgba(232,149,122,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c0, c0, base + 36 + level * 36, 0, Math.PI * 2); ctx.stroke(); }
+  requestAnimationFrame(draw);
+})();
+
+/* Microphone (real level if allowed) */
+let stream = null, analyser = null, buf = null, micTimer = null;
+async function startMic() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = ac.createAnalyser(); analyser.fftSize = 512;
+    ac.createMediaStreamSource(stream).connect(analyser);
+    buf = new Uint8Array(analyser.fftSize);
+  } catch (e) { analyser = null; }
+  (function sample() {
+    if (mode !== 'listening') return;
+    if (analyser) { analyser.getByteTimeDomainData(buf); let s = 0; for (const v of buf) s += (v - 128) ** 2; target = Math.min(1, Math.sqrt(s / buf.length) / 25); }
+    else target = .2 + Math.random() * .5;
+    requestAnimationFrame(sample);
+  })();
+}
+function stopMic() { if (stream) stream.getTracks().forEach(tr => tr.stop()); stream = null; analyser = null; }
+
+/* ═════════════ Chat feed + scroll button ═════════════ */
+const feedEl = $('feed'), feed = $('feedInner'), live = $('live');
+let busy = false, unseen = 0, userExpanded = false;
+const nearBottom = () => feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 90;
+function updateScrollBtn() {
+  const away = !nearBottom();
+  if (!away) unseen = 0;
+  const b = $('toBottom');
+  b.classList.toggle('show', away);
+  b.classList.toggle('has-new', unseen > 0);
+  $('newCnt').textContent = unseen === 1 ? '1 new message' : unseen + ' new messages';
+}
+feedEl.addEventListener('scroll', updateScrollBtn);
+$('toBottom').onclick = () => feedEl.scrollTo({ top: feedEl.scrollHeight, behavior: 'smooth' });
+
+function setCompact(on) {
+  $('stage').classList.toggle('compact', on);
+  $('stageToggle').setAttribute('aria-expanded', String(!on));
+  $('stageToggle').setAttribute('aria-label', on ? 'Expand voice orb' : 'Collapse voice orb');
+}
+$('stageToggle').onclick = () => { const c = !$('stage').classList.contains('compact'); userExpanded = !c; setCompact(c); };
+
+function add(html) {
+  $('empty')?.remove();
+  $('stage').classList.add('has-chat');
+  if (!userExpanded) setCompact(true);
+  const stick = nearBottom();
+  feed.insertAdjacentHTML('beforeend', html);
+  const el = feed.lastElementChild;
+  if (stick) requestAnimationFrame(() => feedEl.scrollTo({ top: feedEl.scrollHeight, behavior: 'smooth' }));
+  else unseen++;
+  updateScrollBtn();
+  return el;
+}
+function log(text, cls = 't') {
+  const l = $('log');
+  l.insertAdjacentHTML('beforeend', `<div><time>${now()}</time><span class="${cls}">${esc(text)}</span></div>`);
+  l.scrollTop = l.scrollHeight;
+}
+async function typeInto(el, text) { el.textContent = ''; for (const ch of text) { el.textContent += ch; await wait(16); } }
+
+function setMode(m, label) {
+  mode = m;
+  const names = { idle: 'Ready', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' };
+  $('stateText').innerHTML = `<b>${names[m]}</b>${label ? ' · ' + label : ''}`;
+  $('statusState').textContent = names[m];
+  const col = m === 'idle' ? 'var(--green)' : m === 'thinking' ? 'var(--blue-hi)' : 'var(--claude)';
+  $('stateDot').style.background = col; $('stateDot').style.boxShadow = '0 0 8px ' + col;
+  $('mic').classList.toggle('on', m === 'listening');
+  $('mic').setAttribute('aria-label', m === 'listening' ? 'Stop listening' : 'Start talking');
+  document.querySelectorAll('.sugg').forEach(b => b.disabled = m !== 'idle');
+}
+
+/* One request through the "agent": your words → tool → reply → card */
+async function run(d, typed) {
+  if (busy) { toast('Merry is still answering…'); return; }
+  busy = true;
+  const text = typed ?? d.say;
+  add(`<div class="msg user"><div class="bubble">${esc(text)}<div class="meta">${typed ? 'typed' : 'spoken'} · ${now()}</div></div></div>`);
+  addChatHistory(text);
+  live.textContent = '';
+  setMode('thinking', 'choosing tools');
+  await wait(450);
+  const tr = add(`<div class="tool-run"><span class="spin"></span><span class="ok">✓</span><span class="name">${esc(d.tool)}</span><span>${esc(d.toolText)}</span></div>`);
+  log(`${d.tool} · ${d.toolText}`);
+  await wait(1100);
+  tr.classList.add('done');
+  setMode('speaking', 'replying');
+  const m = add(`<div class="msg agent"><span class="avatar" aria-hidden="true"></span><div class="bubble"><span class="txt"></span></div></div>`);
+  await typeInto(m.querySelector('.txt'), d.reply);
+  if (d.card) add(d.card());
+  d.after?.();
+  if (d.log) log(...d.log); else log(`${d.tool} · done`, 'g');
+  await wait(300);
+  setMode('idle', 'tap the mic or say “Hey ' + agentName + '”');
+  busy = false;
+}
+
+/* ═════════════ Demo data + request builders ═════════════ */
+let agentName = 'Merry';
+const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const MODE_INFO = {
+  car: ['by car', 'By car · live traffic', 38], motorbike: ['by motorbike', 'By motorbike', 42],
+  walking: ['walking', 'Walking', 5], bicycle: ['by bicycle', 'By bicycle', 15], transit: ['by bus or train', 'Public transport', 22],
+};
+const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${Math.max(1, m)} min`;
+const recentRoutes = [['Model Town', 'Liberty Market, Lahore', 'car'], ['Gulberg, Lahore', 'Emporium Mall', 'motorbike']];
+
+function mapsReq(from = 'Gulberg, Lahore', to = 'Lahore Airport', m = 'car') {
+  const [say, label, speed] = MODE_INFO[m];
+  let km = +(3 + (hash(from.toLowerCase() + to.toLowerCase()) % 260) / 10).toFixed(1);
+  let min = Math.round(km / speed * 60);
+  if (/gulberg/i.test(from) && /airport/i.test(to) && m === 'car') { km = 16.5; min = 25; }
+  return {
+    say: `Pick me up from ${from} and drop me at ${to} ${say}. How far is it?`,
+    tool: 'maps', toolText: `directions · ${from} → ${to}`,
+    reply: `From ${from} to ${to} ${say} is ${km} kilometres, about ${fmtMin(min)}. The map is open.`,
+    after: () => { recentRoutes.unshift([from, to, m]); recentRoutes.length = Math.min(recentRoutes.length, 5); renderRoutes(); },
+    card: () => `<div class="card"><div class="card-h"><span>Google Maps · Route</span><span>${esc(label)}</span></div>
+      <div class="map"><svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+        <g stroke="#2A2F36" stroke-width="9"><path d="M0 45H600M0 130H600M110 0V180M300 0V180M470 0V180"></path></g>
+        <g stroke="#23272D" stroke-width="4"><path d="M0 90H600M200 0V180M390 0V180M540 0V180"></path></g>
+        <path class="route" d="M70 145 C150 140 190 100 290 92 S440 50 520 38" stroke="#4DAAFC" stroke-width="5" fill="none" stroke-linecap="round"></path>
+        <circle cx="70" cy="145" r="8" fill="#1F1F1F" stroke="#4DAAFC" stroke-width="4"></circle><circle cx="520" cy="38" r="9" fill="#D97757"></circle></svg></div>
+      <div class="card-b"><div class="places"><span><i style="background:#4DAAFC"></i>Pick-up: ${esc(from)}</span><span><i style="background:#D97757"></i>Drop-off: ${esc(to)}</span></div>
+      <div class="stats"><div class="stat"><b>${km} km</b><span>Distance</span></div><div class="stat"><b>${fmtMin(min)}</b><span>${esc(label)}</span></div></div>
+      <div class="btn-row"><button class="btn primary">Open in Google Maps</button><button class="btn">Send route to…</button></div></div></div>`,
+  };
+}
+function stickyReq(text = 'Call Bilal at 4\nSend the invoice\nReview the XpertDigi blog') {
+  return {
+    say: 'Write on a sticky note: ' + text.replace(/\n/g, ', '),
+    tool: 'sticky_notes', toolText: `write · ${text.split('\n').length} line(s)`,
+    reply: 'Done. I wrote a new sticky note on your desktop.',
+    after: () => { stickies.unshift(text); renderStickies(); },
+    card: () => `<div class="sticky"><small>Sticky note · just now</small>${esc(text)}</div>`,
+  };
+}
+const emailReq = () => ({
+  say: 'Email Ali the November invoice and say thanks.', tool: 'gmail', toolText: 'compose · to ali@gmail.com',
+  reply: 'I drafted the email to Ali with the invoice attached. Should I send it?', log: ['gmail · waiting for confirmation', 'w'],
+  card: () => `<div class="card confirm"><div class="card-h"><span>Waiting for your OK</span><span>gmail</span></div>
+    <div class="card-b"><div class="mail-row"><b>To:</b> ali@gmail.com</div><div class="mail-row"><b>Subject:</b> November invoice</div><div class="mail-row"><b>Attachment:</b> invoice-november.pdf</div>
+    <div class="mail-body">Hi Ali, please find the November invoice attached. Thanks for your business. Best regards, Umer</div>
+    <div class="btn-row"><button class="btn primary" data-confirm="yes">Yes, send it</button><button class="btn" data-confirm="edit">Edit</button><button class="btn" data-confirm="no">Cancel</button></div><div class="result" hidden></div></div></div>`,
+});
+const briefReq = () => ({
+  say: 'Brief me on my day.', tool: 'briefing', toolText: 'gmail + calendar + reminders + todos',
+  reply: `You have ${mails.filter(m => m.unread).length} unread emails, a meeting with Bilal at 4, two reminders and ${document.querySelectorAll('.todo input:not(:checked)').length} open to-dos.`,
+  card: () => `<div class="card"><div class="card-h"><span>Daily briefing</span><span>${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
+    <div class="card-b"><div class="brief-grid"><div><b>${mails.filter(m => m.unread).length}</b><span>Unread emails</span></div><div><b>${(events[0] || []).length}</b><span>Events today</span></div><div><b>${document.querySelectorAll('.todo input:not(:checked)').length}</b><span>Open to-dos</span></div></div></div></div>`,
+});
+/* ─── Code with VS Code ─── */
+const codeProjects = [['D:\\AgentDemo', 'index.html', 'Hero page with a button'], ['D:\\AgentDemo', 'hello.py', 'Prints the date']];
+function sampleHtml(desc) {
+  const title = desc.length > 48 ? desc.slice(0, 47) + '…' : desc;
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #111827; color: #F9FAFB; }
+    .hero { min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 24px; }
+    h1 { font-size: 2rem; margin: 0 0 8px; }
+    p { color: #9CA3AF; margin: 0 0 20px; }
+    button { padding: 12px 22px; border: 0; border-radius: 10px; background: #D97757; color: #fff; font-size: 1rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <section class="hero">
+    <div>
+      <h1>Welcome to my page</h1>
+      <p>${title}</p>
+      <button id="go">Say hello</button>
+    </div>
+  </section>
+  <script>
+    document.getElementById("go").addEventListener("click", () => alert("Hello from your agent!"));
+  <\/script>
+</body>
+</html>`;
+}
+const samplePy = desc => `from datetime import date\n\n\ndef main():\n    # ${desc}\n    print(f"Today's date is {date.today()}.")\n    print("Hello, World!")\n\n\nif __name__ == "__main__":\n    main()\n`;
+function highlight(code) {
+  return code.split('\n').map(line => {
+    let h = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    h = h.replace(/("[^"]*")/g, '<span class=s>$1</span>').replace(/(&lt;\/?[a-zA-Z0-9]+)/g, '<span class=t>$1</span>');
+    return `<span class="l">${h || ' '}</span>`;
+  }).join('');
+}
+function codeReq(folder = 'D:\\AgentDemo', file = 'index.html', desc = 'A landing page with a hero section and an orange button that shows a welcome alert', runIt = true) {
+  const isHtml = /\.html?$/i.test(file), isPy = /\.py$/i.test(file);
+  const code = isPy ? samplePy(desc) : sampleHtml(desc);
+  const path = folder.replace(/[\\/]+$/, '') + '\\' + file;
+  const lines = code.split('\n').length;
+  const url = 'file:///' + path.replace(/\\/g, '/');
+  return {
+    say: `Create a folder ${folder}, make ${file} in VS Code: ${desc}. Save it${runIt ? ', run it and show me the output' : ''}.`,
+    tool: 'code', toolText: `create · ${path}`,
+    reply: `I created ${file} in ${folder} with ${lines} lines and opened it in VS Code.` + (runIt ? (isHtml ? ' It is running in the browser with no errors.' : isPy ? ' Say yes and I will run it.' : '') : ''),
+    log: isPy && runIt ? ['code · waiting for OK to run ' + file, 'w'] : null,
+    after: () => { codeProjects.unshift([folder, file, desc]); codeProjects.length = Math.min(codeProjects.length, 6); renderCodeProjects(); },
+    card: () => {
+      const id = 'pv' + Date.now();
+      const steps = ['Folder created', 'File written', 'Opened in VS Code', runIt ? (isHtml ? 'Running in browser' : 'Ready to run') : 'Saved'];
+      const out = !runIt ? '' : isHtml
+        ? `<div class="browser"><div class="bbar"><span class="dots"><i></i><i></i><i></i></span><span class="url">${esc(url)}</span></div><iframe id="${id}" title="Output of ${esc(file)}" sandbox="allow-scripts allow-modals"></iframe></div><div class="out-ok">✓ No console errors</div>`
+        : `<div class="mail-body" style="font-family:var(--mono)">Waiting for your OK to run ${esc(file)}…</div>`;
+      setTimeout(() => { const f = document.getElementById(id); if (f) f.srcdoc = code; }, 50);
+      return `<div class="card" data-code="${id}"><div class="card-h"><span>VS Code · ${esc(file)}</span><span>code</span></div><div class="card-b">
+        <ol class="steps">${steps.map(s => `<li>${s}</li>`).join('')}</ol>
+        <div class="code-view"><div class="code-tabs"><span class="ctab"><i></i>${esc(file)}</span><span class="path">${esc(path)}</span></div><pre><code>${highlight(code)}</code></pre></div>
+        ${out}
+        <div class="btn-row"><button class="btn primary" data-codebtn="open">Open in VS Code</button>${isHtml ? '<button class="btn" data-codebtn="run">Run again</button>' : isPy && runIt ? '<button class="btn primary" data-codebtn="yes">Yes, run it</button>' : ''}<button class="btn" data-codebtn="edit">Edit…</button></div>
+        <div class="result" hidden></div></div></div>`;
+    },
+  };
+}
+function renderCodeProjects() {
+  $('codeProjects').innerHTML = codeProjects.map(([f, file, d], i) => `<button class="item" data-proj="${i}"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"></path></svg><span class="grow"><span class="title">${esc(file)}</span><span class="sub">${esc(f)} · ${esc(d)}</span></span></button>`).join('');
+}
+$('codeForm').onsubmit = e => {
+  e.preventDefault();
+  run(codeReq($('codeFolder').value.trim(), $('codeFile').value.trim(), $('codeDesc').value.trim(), $('codeRun').checked));
+};
+$('codeProjects').onclick = e => { const b = e.target.closest('[data-proj]'); if (!b) return; const [f, file] = codeProjects[b.dataset.proj]; toast(`Opened ${f}\\${file} in VS Code (demo)`); log(`code · open ${file}`); };
+feed.addEventListener('click', e => {
+  const b = e.target.closest('[data-codebtn]'); if (!b) return;
+  const card = b.closest('[data-code]'), res = card.querySelector('.result'), act = b.dataset.codebtn;
+  if (act === 'open') { toast('Opened in VS Code (demo)'); log('code · open in VS Code'); }
+  if (act === 'run') { const f = document.getElementById(card.dataset.code); if (f) { const s = f.srcdoc; f.srcdoc = ''; setTimeout(() => f.srcdoc = s, 30); } log('code · run in browser', 'g'); }
+  if (act === 'edit') { $('ask').value = 'Make the button '; $('ask').focus(); }
+  if (act === 'yes') { b.disabled = true; res.hidden = false; res.style.color = 'var(--green)'; res.style.fontFamily = 'var(--mono)'; res.textContent = `✓ Output:\nToday's date is ${new Date().toISOString().slice(0, 10)}.\nHello, World!`; res.style.whiteSpace = 'pre-line'; log('code · ran script', 'g'); }
+});
+
+const DEMOS = { maps: () => mapsReq(), sticky: () => stickyReq(), email: emailReq, brief: briefReq, code: () => codeReq() };
+
+/* ─── Chats view ─── */
+const chats = [
+  ['Today', 'Route to Lahore Airport'], ['Today', 'Sticky note for Bilal'],
+  ['Yesterday', 'Remote Python jobs'], ['Yesterday', 'XpertDigi SEO services'], ['This week', 'Translate message to Urdu'],
+];
+let activeChat = -1;
+function renderChats() {
+  const q = $('chatSearch').value.toLowerCase();
+  let html = '', grp = '';
+  chats.forEach(([g, title], i) => {
+    if (q && !title.toLowerCase().includes(q)) return;
+    if (g !== grp) { html += `<div class="group-t">${g}</div>`; grp = g; }
+    html += `<button class="item ${i === activeChat ? 'sel' : ''}" data-chat="${i}"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg><span class="grow"><span class="title">${esc(title)}</span></span></button>`;
+  });
+  $('chatList').innerHTML = html || '<div class="empty">No chats found</div>';
+}
+function addChatHistory(text) {
+  if (activeChat === -1) { chats.unshift(['Today', text.length > 38 ? text.slice(0, 37) + '…' : text]); activeChat = 0; renderChats(); }
+}
+$('chatSearch').oninput = renderChats;
+$('chatList').onclick = e => { const b = e.target.closest('[data-chat]'); if (!b) return; activeChat = +b.dataset.chat; renderChats(); toast('Opened “' + chats[activeChat][1] + '” (demo)'); };
+function newChat() {
+  feed.innerHTML = '<div class="empty" id="empty">New chat. Ask me anything.</div>';
+  activeChat = -1; userExpanded = false; setCompact(false); $('stage').classList.remove('has-chat');
+  unseen = 0; updateScrollBtn(); renderChats(); log('chat · new conversation', 'g');
+}
+
+/* ─── Email view ─── */
+const mails = [
+  { from: 'Ali Khan', subject: 'Re: November invoice', snippet: 'Thanks Umer, I received the invoice. Payment will be done by Friday.', time: '10:12', unread: true, star: false },
+  { from: 'LinkedIn Jobs', subject: '5 new Python jobs for you', snippet: 'Remote Python Developer and 4 more jobs match your alert.', time: '09:40', unread: true, star: false },
+  { from: 'Bilal Ahmed', subject: 'Agenda for the 4 PM meeting', snippet: 'Website redesign, the SEO plan and the next sprint.', time: '08:55', unread: true, star: true },
+  { from: 'Google Calendar', subject: 'Reminder: Meeting with Bilal', snippet: 'This event starts at 4:00 PM today on Google Meet.', time: '08:00', unread: true, star: false },
+  { from: 'XpertDigi Team', subject: 'Blog draft ready for review', snippet: 'The new post on AI automation is ready. Please review it before Monday.', time: 'Yesterday', unread: false, star: true },
+];
+let folder = 'inbox';
+function renderMail() {
+  const list = mails.map((m, i) => [m, i]).filter(([m]) => folder === 'inbox' || (folder === 'unread' ? m.unread : m.star));
+  $('mailList').innerHTML = list.map(([m, i]) => `
+    <div class="item mail ${m.unread ? 'unread' : ''}" style="cursor:pointer">
+      <button class="grow" data-mail="${i}" style="all:unset;flex:1;min-width:0;cursor:pointer" aria-label="Read email from ${esc(m.from)}: ${esc(m.subject)}">
+        <span class="title">${esc(m.from)}</span><span class="sub" style="color:var(--text-2)">${esc(m.subject)}</span><span class="sub">${esc(m.snippet)}</span>
+      </button>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="time">${m.time}</span>
+      <button class="star ${m.star ? 'on' : ''}" data-star="${i}" aria-label="${m.star ? 'Unstar' : 'Star'}" aria-pressed="${m.star}"><svg width="14" height="14" viewBox="0 0 24 24" fill="${m.star ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg></button></span>
+    </div>`).join('') || '<div class="empty">Nothing here</div>';
+  const n = mails.filter(m => m.unread).length;
+  $('mailBadge').textContent = n || '';
+}
+document.querySelectorAll('[data-folder]').forEach(b => b.onclick = () => {
+  folder = b.dataset.folder;
+  document.querySelectorAll('[data-folder]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+  renderMail();
+});
+$('mailList').onclick = e => {
+  const s = e.target.closest('[data-star]');
+  if (s) { const m = mails[s.dataset.star]; m.star = !m.star; renderMail(); log(`gmail · ${m.star ? 'starred' : 'unstarred'} “${m.subject}”`); return; }
+  const r = e.target.closest('[data-mail]'); if (!r) return;
+  const m = mails[r.dataset.mail];
+  run({
+    say: `Read the email from ${m.from}.`, tool: 'gmail', toolText: `read · ${m.subject}`,
+    reply: `${m.from} wrote about “${m.subject}”. ${m.snippet} Do you want to reply?`,
+    after: () => { m.unread = false; renderMail(); },
+    card: () => `<div class="card"><div class="card-h"><span>Email · ${esc(m.time)}</span><span>gmail</span></div><div class="card-b"><div class="mail-row"><b>From:</b> ${esc(m.from)}</div><div class="mail-row"><b>Subject:</b> ${esc(m.subject)}</div><div class="mail-body">${esc(m.snippet)}</div><div class="btn-row"><button class="btn primary">Reply</button><button class="btn">Archive</button><button class="btn">Make a to-do</button></div></div></div>`,
+  });
+};
+$('composeBtn').onclick = () => { $('ask').value = 'Email '; $('ask').focus(); };
+
+/* ─── Calendar view ─── */
+const events = { 0: [['11:00', 'Team stand-up', '15 min · Google Meet'], ['16:00', 'Meeting with Bilal', '30 min · Google Meet']], 1: [['10:00', 'Client call: website quote', '45 min']], 3: [['14:00', 'Dentist', 'Gulberg']] };
+let selDay = 0;
+function renderCalendar() {
+  const base = new Date();
+  $('week').innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(base); d.setDate(base.getDate() + i);
+    return `<button class="day ${i === 0 ? 'today' : ''} ${i === selDay ? 'sel' : ''} ${(events[i] || []).length ? 'has' : ''}" data-day="${i}" aria-label="${d.toDateString()}">${d.toLocaleDateString([], { weekday: 'short' }).slice(0, 2)}<b>${d.getDate()}</b></button>`;
+  }).join('');
+  const d = new Date(base); d.setDate(base.getDate() + selDay);
+  $('dayTitle').textContent = selDay === 0 ? 'Today' : selDay === 1 ? 'Tomorrow' : d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
+  const list = (events[selDay] || []).slice().sort((a, b) => a[0].localeCompare(b[0]));
+  $('events').innerHTML = list.map(([tm, title, sub]) => `<div class="ev"><span class="tm">${tm}</span><span><b>${esc(title)}</b><span>${esc(sub)}</span></span></div>`).join('') || '<div class="empty" style="padding:8px 0">No events. Enjoy the free time.</div>';
+}
+$('week').onclick = e => { const b = e.target.closest('[data-day]'); if (b) { selDay = +b.dataset.day; renderCalendar(); } };
+$('eventForm').onsubmit = e => {
+  e.preventDefault();
+  const title = $('evTitle').value.trim(), tm = $('evTime').value || '15:00';
+  if (!title) return;
+  const day = selDay, dayWord = $('dayTitle').textContent.toLowerCase();
+  $('evTitle').value = '';
+  run({
+    say: `Add “${title}” to my calendar ${dayWord} at ${tm}.`, tool: 'calendar', toolText: `create · ${title} @ ${tm}`,
+    reply: `Added “${title}” to your calendar ${dayWord} at ${tm}.`,
+    after: () => { (events[day] = events[day] || []).push([tm, title, '30 min']); renderCalendar(); },
+  });
+};
+
+/* ─── Notes view ─── */
+const stickies = ['Project ideas:\nVoice agent UI\nFare estimator', 'Grocery: milk, eggs, bread', 'Weekly goals:\nFinish frontend\nWrite blog post'];
+const notes = [['Meeting with Bilal', 'Agenda: redesign, SEO plan', '19 Nov'], ['Website SEO plan', 'Keywords, backlinks, blog calendar', '17 Nov'], ['Short note', 'Buy a new mic for the agent', '15 Nov']];
+function renderStickies() { $('stickies').innerHTML = stickies.map((s, i) => `<button class="mini-sticky" data-sticky="${i}" aria-label="Read sticky note">${esc(s)}</button>`).join(''); }
+function renderNotes() {
+  const q = $('noteSearch').value.toLowerCase();
+  $('noteList').innerHTML = notes.filter(n => !q || (n[0] + n[1]).toLowerCase().includes(q)).map(n => `<button class="item"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path></svg><span class="grow"><span class="title">${esc(n[0])}</span><span class="sub">${esc(n[1])}</span></span><span class="time">${n[2]}</span></button>`).join('') || '<div class="empty">No notes match</div>';
+}
+document.querySelectorAll('[data-ntab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-ntab]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+  $('stickyPane').hidden = b.dataset.ntab !== 'sticky'; $('notesPane').hidden = b.dataset.ntab !== 'notes';
+});
+$('noteSearch').oninput = renderNotes;
+$('stickyForm').onsubmit = e => { e.preventDefault(); const v = $('stickyText').value.trim(); if (!v) return; $('stickyText').value = ''; run(stickyReq(v.replace(/\s*,\s*/g, '\n'))); };
+$('stickies').onclick = e => {
+  const b = e.target.closest('[data-sticky]'); if (!b) return;
+  const s = stickies[b.dataset.sticky];
+  run({ say: 'Read this sticky note.', tool: 'sticky_notes', toolText: 'read · 1 note', reply: 'Here is your sticky note: ' + s.replace(/\n/g, ', ') + '.', card: () => `<div class="sticky"><small>Sticky note</small>${esc(s)}</div>` });
+};
+
+/* ─── Maps view ─── */
+let travelMode = 'car';
+$('modes').onclick = e => {
+  const b = e.target.closest('[data-mode]'); if (!b) return;
+  travelMode = b.dataset.mode;
+  document.querySelectorAll('.mode').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+};
+$('swap').onclick = () => { const a = $('pick').value; $('pick').value = $('drop').value; $('drop').value = a; };
+$('routeForm').onsubmit = e => { e.preventDefault(); run(mapsReq($('pick').value.trim(), $('drop').value.trim(), travelMode)); };
+function renderRoutes() {
+  $('recentRoutes').innerHTML = recentRoutes.map(([f, to, m], i) => `<button class="item" data-route="${i}"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="6" r="2"></circle><path d="M8 18h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"></path></svg><span class="grow"><span class="title">${esc(f)} → ${esc(to)}</span><span class="sub">${MODE_INFO[m][1]}</span></span></button>`).join('');
+}
+$('recentRoutes').onclick = e => { const b = e.target.closest('[data-route]'); if (!b) return; const [f, to, m] = recentRoutes[b.dataset.route]; run(mapsReq(f, to, m)); };
+
+/* ─── Jobs view ─── */
+const jobs = [['Python Developer (Remote)', 'Software house · Remote', 92], ['AI Automation Engineer', 'Digital agency · Lahore', 86], ['Backend Engineer, FastAPI', 'Startup · Hybrid', 74]];
+const alerts = [['Python remote', 'Daily', true], ['AI engineer · Lahore', 'Weekly', true], ['React developer', 'Daily', false]];
+function renderJobs() {
+  $('jobList').innerHTML = jobs.map(([t, c, s], i) => `<button class="item" data-job="${i}"><span class="grow"><span class="title">${esc(t)}</span><span class="sub">${esc(c)}</span><span class="bar"><i style="width:${s}%;background:${s >= 80 ? 'var(--green)' : 'var(--yellow)'}"></i></span></span><span class="score ${s >= 80 ? 'hi' : 'mid'}">${s}%</span></button>`).join('');
+  $('alerts').innerHTML = alerts.map(([t, f, on], i) => `<div class="setting"><span>${esc(t)}<small>${f}</small></span><span class="switch"><input type="checkbox" ${on ? 'checked' : ''} data-alert="${i}" aria-label="Alert ${esc(t)}"><i></i></span></div>`).join('');
+}
+$('alerts').onchange = e => { const i = e.target.dataset.alert; if (i === undefined) return; alerts[i][2] = e.target.checked; log(`jobs_assistant · alert “${alerts[i][0]}” ${e.target.checked ? 'on' : 'off'}`); };
+function jobsCard(list) { return `<div class="card"><div class="card-h"><span>LinkedIn · scored against your CV</span><span>${list.length} jobs</span></div><div class="card-b">${list.map(([t, c, s]) => `<div class="job"><div class="job-t"><b>${esc(t)}</b><span>${esc(c)}</span></div><span class="score ${s >= 80 ? 'hi' : 'mid'}">${s}%</span></div>`).join('')}<div class="btn-row"><button class="btn primary">Write cover letter for #1</button><button class="btn">Email me this list</button></div></div></div>`; }
+$('jobForm').onsubmit = e => {
+  e.preventDefault();
+  const kw = $('jobKw').value.trim(), loc = $('jobLoc').value.trim() || 'anywhere';
+  run({ say: `Find ${kw} jobs in ${loc} and score them against my CV.`, tool: 'jobs_assistant', toolText: `score · ${kw} · ${loc}`, reply: `I found ${jobs.length} ${kw} jobs in ${loc}. The best match is ${jobs[0][0]} at ${jobs[0][2]} percent.`, card: () => jobsCard(jobs) });
+};
+$('jobList').onclick = e => {
+  const b = e.target.closest('[data-job]'); if (!b) return;
+  const [t, c, s] = jobs[b.dataset.job];
+  run({ say: `Tell me about the ${t} job.`, tool: 'linkedin', toolText: `open_job · ${t}`, reply: `${t} at a ${c.split(' · ')[0].toLowerCase()} matches your CV ${s} percent. Your Python and AI automation skills fit well. Should I write a cover letter?`, card: () => jobsCard([[t, c, s]]) });
+};
+
+/* ─── Settings view ─── */
+$('agentName').oninput = e => {
+  agentName = e.target.value.trim() || 'Merry';
+  $('wakeName').textContent = agentName;
+  document.querySelector('.brand').childNodes[1].textContent = agentName + ' ';
+  document.querySelector('.status .remote').textContent = '● ' + agentName;
+  if (mode === 'idle') setMode('idle', 'tap the mic or say “Hey ' + agentName + '”');
+};
+$('agentName').onchange = () => log(`memory · set_name ${agentName}`, 'g');
+document.querySelectorAll('[data-setting]').forEach(el => el.addEventListener('change', () => {
+  const v = el.type === 'checkbox' ? (el.checked ? 'on' : 'off') : el.type === 'range' ? el.value + '×' : el.value;
+  log(`settings · ${el.dataset.setting}: ${v}`);
+  toast(`${el.dataset.setting}: ${v}`);
+  if (el.id === 'modelSel') $('statusModel').textContent = el.value.split(' ')[0];
+}));
+
+/* ═════════════ Mic, suggestions, composer, confirm ═════════════ */
+$('mic').onclick = async () => {
+  if (mode === 'listening') { clearTimeout(micTimer); finishListening(); return; }
+  if (busy) return;
+  setMode('listening', 'speak now · tap again to stop');
+  startMic();
+  const words = mapsReq().say.split(' ');
+  live.textContent = '';
+  for (let i = 0; i < words.length && mode === 'listening'; i++) { await wait(160); live.textContent = '“' + words.slice(0, i + 1).join(' ') + '”'; }
+  if (mode === 'listening') micTimer = setTimeout(finishListening, 450);
+};
+function finishListening() { stopMic(); setMode('idle'); run(mapsReq()); }
+
+document.querySelectorAll('.sugg').forEach(b => b.onclick = () => run(DEMOS[b.dataset.demo]()));
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const v = $('ask').value.trim(); if (!v) return;
+  $('ask').value = '';
+  const l = v.toLowerCase();
+  const d = /(vs ?code|html|\.py|python file|web ?page|code)/.test(l) ? codeReq(undefined, /\.py|python/.test(l) ? 'hello.py' : 'index.html', v)
+    : /sticky/.test(l) ? stickyReq(v.replace(/^.*?sticky note[:\s]*/i, '').replace(/\s*,\s*/g, '\n') || undefined)
+    : /(email|mail)/.test(l) ? emailReq()
+    : /(map|route|distance|how far|pick)/.test(l) ? mapsReq()
+    : /(brief|my day)/.test(l) ? briefReq()
+    : /job/.test(l) ? { tool: 'jobs_assistant', toolText: 'score · from your message', reply: `Here are the best matches for “${v}”.`, card: () => jobsCard(jobs) }
+    : { tool: 'web_search', toolText: v, reply: 'This is a design demo, so I only know a few example requests. In the real app I would search and answer this.' };
+  run(d, v);
+};
+
+feed.addEventListener('click', e => {
+  const b = e.target.closest('[data-confirm]'); if (!b) return;
+  const card = b.closest('.card'), res = card.querySelector('.result');
+  if (b.dataset.confirm === 'edit') { $('ask').value = 'Change the email to say '; $('ask').focus(); return; }
+  card.querySelectorAll('[data-confirm]').forEach(x => x.disabled = true);
+  res.hidden = false;
+  if (b.dataset.confirm === 'yes') { res.style.color = 'var(--green)'; res.textContent = '✓ Sent to ali@gmail.com'; log('gmail · email sent', 'g'); }
+  else { res.style.color = 'var(--muted)'; res.textContent = 'Cancelled. Nothing was sent.'; log('gmail · cancelled', 'w'); }
+});
+
+/* To-dos, clock */
+function countTodos() { $('todoCount').textContent = document.querySelectorAll('.todo input:not(:checked)').length + ' open'; }
+document.querySelectorAll('.todo input').forEach(i => i.addEventListener('change', () => { countTodos(); log(`todos · ${i.checked ? 'done' : 'reopened'}: ${i.nextElementSibling.textContent}`); }));
+function tick() {
+  const d = new Date();
+  $('clock').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const m = new Date(d); m.setHours(16, 0, 0, 0);
+  const diff = Math.round((m - d) / 60000);
+  $('countdown').textContent = diff > 0 ? `in ${Math.floor(diff / 60)}h ${diff % 60}m` : 'done for today';
+}
+tick(); setInterval(tick, 20000);
+
+/* ═════════════ Command palette ═════════════ */
+const CMDS = [
+  ['Route: Gulberg → Lahore Airport', 'maps', () => run(mapsReq())],
+  ['Write a sticky note', 'sticky_notes', () => run(stickyReq())],
+  ['Email Ali the invoice', 'gmail', () => run(emailReq())],
+  ['Brief me on my day', 'briefing', () => run(briefReq())],
+  ['Build an HTML page on D drive', 'code', () => run(codeReq())],
+  ['Start talking', 'mic', () => $('mic').click()],
+  ['New chat', 'chat', newChat],
+  ['Toggle left panel', 'Ctrl+B', () => toggleLeft()],
+  ['Toggle right panel', 'Ctrl+Alt+B', () => toggleRight()],
+  ['Toggle voice orb size', 'view', () => $('stageToggle').click()],
+  ['Reset panel sizes', 'view', () => { S.lw = L.lw; S.rw = L.rw; applyLayout(); }],
+  ...Object.keys(TITLES).map(v => ['Go to ' + TITLES[v], 'panel', () => { S.lOpen = true; showView(v); }]),
+];
+let sel = 0;
+function renderPalette() {
+  const q = $('pq').value.toLowerCase();
+  const items = CMDS.filter(c => c[0].toLowerCase().includes(q));
+  sel = Math.min(sel, Math.max(items.length - 1, 0));
+  $('plist').innerHTML = items.map((c, i) => `<li><button class="${i === sel ? 'sel' : ''}" data-i="${CMDS.indexOf(c)}">${esc(c[0])}<small>${esc(c[1])}</small></button></li>`).join('') || '<li style="padding:10px;color:var(--muted)">No matching command</li>';
+}
+function openPalette() { $('paletteWrap').classList.add('open'); $('pq').value = ''; sel = 0; renderPalette(); $('pq').focus(); }
+function closePalette() { $('paletteWrap').classList.remove('open'); }
+$('openPalette').onclick = openPalette;
+$('paletteWrap').onclick = e => { if (e.target.id === 'paletteWrap') closePalette(); };
+$('pq').oninput = () => { sel = 0; renderPalette(); };
+$('pq').onkeydown = e => {
+  const btns = [...$('plist').querySelectorAll('button')];
+  if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, btns.length - 1); renderPalette(); e.preventDefault(); }
+  if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); renderPalette(); e.preventDefault(); }
+  if (e.key === 'Enter' && btns[sel]) { closePalette(); CMDS[btns[sel].dataset.i][2](); }
+  if (e.key === 'Escape') closePalette();
+};
+$('plist').onclick = e => { const b = e.target.closest('button'); if (b) { closePalette(); CMDS[b.dataset.i][2](); } };
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); openPalette(); }
+  else if ((e.ctrlKey || e.metaKey) && e.altKey && k === 'b') { e.preventDefault(); toggleRight(); }
+  else if ((e.ctrlKey || e.metaKey) && k === 'b') { e.preventDefault(); toggleLeft(); }
+});
+
+/* Start */
+renderChats(); renderMail(); renderCalendar(); renderStickies(); renderNotes(); renderRoutes(); renderJobs(); renderCodeProjects();
+showView(S.view in TITLES ? S.view : 'chat');
+log('agent ready · 24 tools', 'g');
+</script>
+</body>
+</html>

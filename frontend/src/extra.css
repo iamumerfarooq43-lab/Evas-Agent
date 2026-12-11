@@ -1,0 +1,64 @@
+/* Additions for the live app (on top of the approved design styles). */
+#root{height:100%}
+.map iframe{position:absolute;inset:0;width:100%;height:100%;border:0;filter:invert(.9) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.map{height:220px}
+.out-pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono);color:var(--text-2);max-height:360px;overflow:auto}
+.out-err{margin-top:8px;font-size:12px;color:var(--red);font-family:var(--mono)}
+.msg.error .bubble{background:rgba(244,135,113,.12);border:1px solid rgba(244,135,113,.4);color:var(--text)}
+.notice{margin-left:38px;display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;background:var(--claude-soft);border:1px solid rgba(var(--claude-rgb),.4);color:var(--text);animation:rise .4s both;max-width:620px}
+.notice svg{color:var(--claude-hi);flex:0 0 auto;margin-top:2px}
+.offline{color:var(--red)}
+.offline .dot{background:var(--red);box-shadow:0 0 8px var(--red)}
+.quick{display:flex;flex-direction:column;gap:6px}
+.hint{font-size:12px;color:var(--muted);margin:8px 2px 0;line-height:1.5}
+a.btn{text-decoration:none}
+.empty-small{color:var(--muted);font-size:13px;padding:6px 2px}
+/* Resume drop zone (Jobs panel) */
+.drop{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 14px;border-radius:12px;border:1.5px dashed var(--border-2);background:var(--panel);color:var(--muted);text-align:center;transition:border-color .2s,background .2s,transform .2s var(--ease)}
+.drop b{color:var(--text);font-size:14px;font-weight:600}
+.drop span{font-size:12px}
+.drop svg{color:var(--claude-hi);transition:transform .3s var(--ease)}
+.drop:hover{border-color:var(--hover-border)}
+.drop.over{border-color:var(--claude);background:var(--claude-soft);transform:scale(1.02)}
+.drop.over svg{transform:translateY(-4px)}
+.drop.busy{flex-direction:row;text-align:left;border-style:solid;border-color:rgba(var(--claude-rgb),.5);padding:14px}
+.drop.busy .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.drop.busy b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-card{position:relative;padding:12px;border-radius:12px;background:var(--panel);border:1px solid rgba(137,209,133,.35);animation:rise .4s both}
+.cv-top{display:flex;align-items:center;gap:10px}
+.cv-top .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.cv-top b{color:var(--text);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-top span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-ico{width:34px;height:34px;flex:0 0 34px;border-radius:8px;background:rgba(137,209,133,.14);color:var(--green);display:flex;align-items:center;justify-content:center}
+.cv-meta{margin-top:8px;font-size:12px;color:var(--text-2)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip-s{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--bg-deep);border:1px solid var(--border-2);color:var(--text-2)}
+button.chip-s.pick{cursor:pointer;height:26px;padding:0 10px;font-size:12px}
+button.chip-s.pick:hover{border-color:var(--blue)}
+button.chip-s.pick.on{background:var(--blue-soft);border-color:var(--blue);color:var(--text)}
+.link-btn{margin-top:10px;padding:0;border:0;background:none;color:var(--blue-hi);font-size:12px}
+.link-btn:hover{text-decoration:underline}
+.drop-overlay{position:absolute;inset:0;border-radius:12px;border:1.5px dashed var(--claude);background:rgba(var(--panel-rgb),.92);display:flex;align-items:center;justify-content:center;color:var(--text);font-weight:600}
+.grow-sel{flex:1;min-width:0;max-width:none}
+
+/* Dropdown with checkboxes */
+.ms{position:relative;min-width:0}
+.ms-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ms-btn{width:100%;height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel);color:var(--muted);text-align:left;font-size:13px}
+.ms-btn.has{color:var(--text)}
+.ms-btn:hover{border-color:var(--hover-border)}
+.ms.open .ms-btn{border-color:var(--blue)}
+.ms-btn svg{flex:0 0 auto;transition:transform .2s}
+.ms.open .ms-btn svg{transform:rotate(180deg)}
+.ms-val{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-count{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.ms-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:12;min-width:180px;background:var(--panel);border:1px solid var(--border-2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5);overflow:hidden;animation:rise .15s both}
+.ms-search{height:32px;margin:8px;width:calc(100% - 16px)}
+.ms-list{max-height:220px;overflow-y:auto;padding:4px}
+.ms-opt{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:6px;font-size:13px;color:var(--text-2);cursor:pointer}
+.ms-opt:hover{background:var(--hover)}
+.ms-opt.on{color:var(--text)}
+.ms-opt.off{opacity:.45;cursor:not-allowed}
+.ms-opt input{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+.ms-foot{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+@media (max-width:640px){.notice{margin-left:0}}

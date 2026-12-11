@@ -1,0 +1,37 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Environment variables — NEVER commit this
+.env
+
+# Logs
+logs/*.log
+
+# Whisper model cache
+*.pt
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+
+# Agent's Chrome profile (contains your logged-in sessions) and private contacts
+browser_profile/
+config/contacts.json
+
+# Google OAuth secrets, personal data, and generated files
+config/google_credentials.json
+config/google_token.json
+data/
+output/

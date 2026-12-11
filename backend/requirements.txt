@@ -1,0 +1,48 @@
+# Core LLM & Agent Framework
+openai>=1.30.0
+langchain>=0.2.0
+langchain-openai>=0.1.0
+langchain-community>=0.2.0
+
+# Environment
+python-dotenv>=1.0.0
+
+# Speech-to-Text (runs locally)
+faster-whisper>=1.1.0      # default engine (3-4x faster on CPU)
+openai-whisper>=20231117   # fallback engine
+sounddevice>=0.4.6
+scipy>=1.11.0
+numpy>=1.24.0
+
+# Text-to-Speech
+edge-tts>=7.0.0            # natural neural voices (incl. Urdu)
+soundfile>=0.12.1          # decodes TTS audio for interruptible playback
+pyttsx3>=2.90              # offline fallback (Windows SAPI via pywin32)
+
+# Web Browsing & Search
+duckduckgo-search>=6.1.0
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+lxml>=4.9.0
+playwright>=1.50.0
+
+# Google APIs (Gmail + Calendar)
+google-api-python-client>=2.100.0
+google-auth-oauthlib>=1.2.0
+google-auth-httplib2>=0.2.0
+
+# Documents (PDF / Word) & cover letters
+pypdf>=4.0.0
+python-docx>=1.1.0
+
+# Vector database (search notes by meaning; local embeddings, no API key)
+chromadb>=1.0.0
+
+# Terminal UI
+rich>=13.7.0
+loguru>=0.7.0
+
+# Web API for the React frontend (server.py)
+fastapi>=0.115
+uvicorn>=0.30
+websockets>=12
