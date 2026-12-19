@@ -13,6 +13,7 @@ The name is also put into the system prompt on every request (brain.py), so
 import re
 import uuid
 
+from actions import confirmation
 from utils import vector_store
 
 MAX_FACT_DISTANCE = 0.8
@@ -73,7 +74,11 @@ def memory_action(args: dict) -> str:
             fact_id, text, _ = best[0]
         else:
             text = fact_id
-        vector_store.delete_fact(fact_id)
-        return f"Forgotten: {text}"
+
+        def forget() -> str:
+            vector_store.delete_fact(fact_id)
+            return f"Forgotten: {text}"
+
+        return confirmation.request(f"Forget “{text}” from my memory?", execute=forget)
 
     return f"Unknown memory action “{action}”."

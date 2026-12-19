@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Callable
 
+from utils.guardrails import RateLimiter, audit
 from utils.logger import logger
 
 
@@ -31,6 +32,12 @@ _AFFIRMATIVE = re.compile(
     r"go ahead|do it|send it|send|submit it|submit|please|proceed|"
     r"that's right|thats right|it|now)\s*)+"
 )
+# Words that only soften a reply: "please", "it" or "now" alone is not a yes.
+_FILLER = {"please", "it", "now"}
+
+# At most this many confirmed actions (emails, deletes, commands…) per hour,
+# so a runaway loop can't e.g. send hundreds of emails.
+_confirmed_limit = RateLimiter(limit=20, window=3600)
 _NEGATIVE = re.compile(
     r"(?:no|nope|cancel|stop|abort|don't|dont|do not|never ?mind|wait|discard)\b"
 )
@@ -50,7 +57,8 @@ def request(
     global _pending
     _pending = PendingAction(prompt=prompt, execute=execute, on_cancel=on_cancel)
     logger.info(f"[confirmation] Awaiting confirmation: {prompt}")
-    return f"{prompt} Say “yes, send it” to confirm, or “cancel”."
+    audit("confirmation.requested", prompt=prompt)
+    return f"{prompt} Say “yes” to confirm, or “cancel”."
 
 
 def has_pending() -> bool:
@@ -83,20 +91,35 @@ def handle_reply(user_input: str) -> str | None:
     if _NEGATIVE.match(text):
         _pending = None
         logger.info("[confirmation] Cancelled by user.")
+        audit("confirmation.cancelled", prompt=pending.prompt)
         if pending.on_cancel:
             return pending.on_cancel()
-        return "Okay, cancelled. Nothing was sent."
+        return "Okay, cancelled. Nothing was changed."
 
-    if text and _AFFIRMATIVE.fullmatch(text):
+    if is_affirmative(text):
         _pending = None
         logger.info("[confirmation] Confirmed by user.")
+        if not _confirmed_limit.allow():
+            audit("confirmation.rate_limited", prompt=pending.prompt)
+            return "I've already done a lot of confirmed actions this hour, so I stopped for safety. Please try later."
+        audit("confirmation.confirmed", prompt=pending.prompt)
         try:
-            return pending.execute()
+            result = pending.execute()
         except Exception as exc:
             logger.exception(f"[confirmation] Confirmed action failed: {exc}")
+            audit("confirmation.failed", prompt=pending.prompt, error=exc)
             return f"Sorry, that failed: {exc}"
+        audit("confirmation.done", prompt=pending.prompt, result=result)
+        return result
 
     # Any other request: drop the pending action so a later "yes" can't fire it.
     _pending = None
     logger.info("[confirmation] Unrelated reply; pending action dropped.")
+    audit("confirmation.dropped", prompt=pending.prompt)
     return None
+
+
+def is_affirmative(text: str) -> bool:
+    """A clear yes: only confirm-words, and not just filler like "please"."""
+    text = _normalise(text)
+    return bool(text and _AFFIRMATIVE.fullmatch(text) and set(text.split()) - _FILLER)

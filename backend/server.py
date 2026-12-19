@@ -40,7 +40,7 @@ import soundfile as sf
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -140,6 +140,24 @@ app.add_middleware(
     CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type", "X-Filename"],
 )
+
+_UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@app.middleware("http")
+async def block_cross_site_writes(request: Request, call_next):
+    """
+    CSRF guard: browsers attach an Origin header to POST/DELETE requests. Refuse
+    any that come from another website (or a sandboxed page, Origin "null"),
+    so a site you visit can't reset the chat or change your data. Requests
+    without an Origin (curl, tests, the Python CLI) are local and allowed.
+    """
+    origin = request.headers.get("origin")
+    if (request.method in _UNSAFE_METHODS and request.url.path.startswith("/api/")
+            and origin is not None and origin not in ALLOWED_ORIGINS):
+        logger.warning(f"[server] Blocked cross-site {request.method} {request.url.path} from {origin}")
+        return JSONResponse({"detail": "Cross-site request blocked."}, status_code=403)
+    return await call_next(request)
 
 
 # ── Chat ──────────────────────────────────────────────────────────────────────

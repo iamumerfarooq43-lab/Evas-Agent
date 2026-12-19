@@ -237,7 +237,7 @@ class BrainTests(unittest.TestCase):
         self.assertEqual([n for n, _ in brain.last_tool_outputs], ["linkedin", "gmail"])
         # The second LLM call saw the first tool's result.
         second_call_messages = client.chat.completions.create.call_args_list[1].kwargs["messages"]
-        self.assertIn({"role": "tool", "tool_call_id": "1", "content": "1. Python Dev"}, second_call_messages)
+        self.assertIn({"role": "tool", "tool_call_id": "1", "content": "<untrusted_data>\n1. Python Dev\n</untrusted_data>"}, second_call_messages)
 
     def test_pending_confirmation_is_spoken(self) -> None:
         from agent import brain as brain_module
@@ -377,7 +377,8 @@ class NotesVectorTests(unittest.TestCase):
 
         listing = productivity.notes_action({"action": "list"})
         number = next(line.split(".")[0] for line in listing.splitlines() if "Budget" in line)
-        productivity.notes_action({"action": "delete", "id": number})
+        self.assertIn("Delete the note", productivity.notes_action({"action": "delete", "id": number}))
+        self.assertIn("Deleted", confirmation.handle_reply("yes"))
         result = productivity.notes_action({"action": "search", "query": "how much money do I spend"})
         self.assertNotIn("Budget for March", result)
 
@@ -437,7 +438,8 @@ class MemoryTests(unittest.TestCase):
         memory_action({"action": "remember", "text": "I am allergic to peanuts"})
         recalled = memory_action({"action": "recall", "query": "who is my boss"})
         self.assertIn("Sara", recalled.splitlines()[1])
-        self.assertIn("Forgotten", memory_action({"action": "forget", "query": "boss"}))
+        self.assertIn("Forget", memory_action({"action": "forget", "query": "boss"}))
+        self.assertIn("Forgotten", confirmation.handle_reply("yes"))
         self.assertNotIn("Sara", memory_action({"action": "recall", "query": "who is my boss"}))
 
 

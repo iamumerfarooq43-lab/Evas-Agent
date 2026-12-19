@@ -8,6 +8,7 @@ to-do list, and quick notes. Stored as JSON/Markdown under DATA_DIR.
 import re
 from datetime import date, datetime, timedelta
 
+from actions import confirmation
 from config import settings
 from utils import storage, vector_store
 
@@ -97,16 +98,26 @@ def reminders_action(args: dict) -> str:
 
     if action in {"cancel", "delete", "remove"}:
         target = str(args.get("id") or args.get("text") or "").strip().lower()
+        match = next(
+            (i for i in storage.load_json(REMINDERS, [])
+             if str(i["id"]) == target or (target and target in i["text"].lower())),
+            None,
+        )
+        if match is None:
+            return "I couldn't find that reminder."
 
-        def mutate(items: list[dict]) -> dict | None:
-            for item in items:
-                if str(item["id"]) == target or (target and target in item["text"].lower()):
-                    items.remove(item)
-                    return item
-            return None
+        def cancel() -> str:
+            def mutate(items: list[dict]) -> dict | None:
+                for item in items:
+                    if item["id"] == match["id"]:
+                        items.remove(item)
+                        return item
+                return None
 
-        removed = storage.update_json(REMINDERS, [], mutate)
-        return f"Cancelled reminder: {removed['text']}." if removed else "I couldn't find that reminder."
+            removed = storage.update_json(REMINDERS, [], mutate)
+            return f"Cancelled reminder: {removed['text']}." if removed else "That reminder was already gone."
+
+        return confirmation.request(f"Cancel the reminder “{match['text']}”?", execute=cancel)
 
     items = sorted(storage.load_json(REMINDERS, []), key=lambda r: r["when"])
     if not items:
@@ -174,22 +185,37 @@ def todos_action(args: dict) -> str:
         return f"Marked done: {item['text']}." if item else "I couldn't find that to-do."
 
     if action in {"remove", "delete"}:
-        def mutate(items: list[dict]) -> dict | None:
-            item = find(items)
-            if item:
-                items.remove(item)
-            return item
+        match = find(storage.load_json(TODOS, []))
+        if match is None:
+            return "I couldn't find that to-do."
 
-        item = storage.update_json(TODOS, [], mutate)
-        return f"Removed: {item['text']}." if item else "I couldn't find that to-do."
+        def remove() -> str:
+            def mutate(items: list[dict]) -> dict | None:
+                for item in items:
+                    if item["id"] == match["id"]:
+                        items.remove(item)
+                        return item
+                return None
+
+            item = storage.update_json(TODOS, [], mutate)
+            return f"Removed: {item['text']}." if item else "That to-do was already gone."
+
+        return confirmation.request(f"Delete the to-do “{match['text']}”?", execute=remove)
 
     if action == "clear_done":
-        def mutate(items: list[dict]) -> int:
-            before = len(items)
-            items[:] = [i for i in items if not i["done"]]
-            return before - len(items)
+        done = sum(1 for i in storage.load_json(TODOS, []) if i["done"])
+        if not done:
+            return "There are no completed to-dos to clear."
 
-        return f"Cleared {storage.update_json(TODOS, [], mutate)} completed to-dos."
+        def clear() -> str:
+            def mutate(items: list[dict]) -> int:
+                before = len(items)
+                items[:] = [i for i in items if not i["done"]]
+                return before - len(items)
+
+            return f"Cleared {storage.update_json(TODOS, [], mutate)} completed to-dos."
+
+        return confirmation.request(f"Delete {done} completed to-do{'s' if done != 1 else ''}?", execute=clear)
 
     items = storage.load_json(TODOS, [])
     open_items = [i for i in items if not i["done"]]
@@ -294,9 +320,13 @@ def notes_action(args: dict) -> str:
             return "I couldn't find that note. Say “list my notes” to see them."
         if action == "read":
             return note.read_text(encoding="utf-8")
-        note.unlink()
-        vector_store.delete_note(note.stem)
-        return f"Deleted the note {note.stem}."
+
+        def delete() -> str:
+            note.unlink(missing_ok=True)
+            vector_store.delete_note(note.stem)
+            return f"Deleted the note {note.stem}."
+
+        return confirmation.request(f"Delete the note “{_note_title(note)}”?", execute=delete)
 
     if not notes:
         return "You have no notes yet."

@@ -26,6 +26,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from actions import confirmation
 from utils.logger import logger
 
 PACKAGE = "Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe"
@@ -255,11 +256,15 @@ def sticky_notes_action(args: dict) -> str:
         note = _find(notes, str(args.get("id") or args.get("query") or args.get("text") or ""))
         if not note:
             return "I couldn't find that sticky note. Say 'list my sticky notes'."
-        try:
-            delete_note(note["id"])
-        except sqlite3.Error as exc:
-            return f"I couldn't delete the sticky note ({exc})."
-        return f"Deleted the sticky note: {_first_line(note['text'])}"
+
+        def delete() -> str:
+            try:
+                delete_note(note["id"])
+            except sqlite3.Error as exc:
+                return f"I couldn't delete the sticky note ({exc})."
+            return f"Deleted the sticky note: {_first_line(note['text'])}"
+
+        return confirmation.request(f"Delete the sticky note “{_first_line(note['text'])}”?", execute=delete)
 
     if action == "read":
         note = _find(notes, str(args.get("id") or args.get("query") or args.get("text") or "1"))

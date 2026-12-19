@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from actions import sticky_notes
+from actions import confirmation, sticky_notes
 from agent.tools import select_tools
 
 
@@ -78,7 +78,9 @@ class StickyNotesTests(unittest.TestCase):
 
     def test_delete_action_by_text(self) -> None:
         out = sticky_notes.sticky_notes_action({"action": "delete", "query": "groceries"})
-        self.assertIn("Deleted", out)
+        self.assertIn("Delete the sticky note", out)
+        self.assertIn("Groceries", sticky_notes.sticky_notes_action({"action": "list"}))  # not yet
+        self.assertIn("Deleted", confirmation.handle_reply("yes"))
         self.assertNotIn("Groceries", sticky_notes.sticky_notes_action({"action": "list"}))
 
     def test_keyword_selects_tool(self) -> None:

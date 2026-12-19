@@ -95,6 +95,9 @@ ELEVENLABS_VOICE_ID: str = os.getenv("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWA
 
 # ── Agent (tool calling) ──────────────────────────────────────────────────────
 MAX_TOOL_STEPS: int = int(os.getenv("MAX_TOOL_STEPS", "8"))
+# Safety: allow the run_command tool at all (each command is still allow-listed
+# and needs your "yes"). Set to false to switch shell commands off completely.
+SYSTEM_COMMANDS_ENABLED: bool = _bool("SYSTEM_COMMANDS_ENABLED", "true")
 # "auto" sends only tools relevant to each request (saves tokens on rate-limited
 # plans like Groq free); "all" always sends every tool.
 TOOL_SELECTION: str = os.getenv("TOOL_SELECTION", "auto").strip().lower()

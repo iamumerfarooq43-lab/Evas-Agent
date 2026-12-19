@@ -5,8 +5,10 @@ Maps tool names (called by the LLM) to concrete action functions.
 This is the single wiring point between brain.py and the action modules.
 """
 
+from functools import lru_cache
 from typing import Callable
 
+from utils.guardrails import RateLimiter, audit, validate_args
 from utils.logger import logger
 from actions.file_actions       import open_file, list_directory, create_folder
 from actions.web_actions        import search_web, fetch_page
@@ -66,15 +68,51 @@ TOOL_HANDLERS: dict[str, Callable[[dict], str]] = {
 }
 
 
+# Tools that read only (no audit line needed for these).
+READ_ONLY_TOOLS = frozenset({
+    "list_directory", "web_search", "fetch_page", "translate", "briefing", "maps",
+})
+
+# Per-tool call limits: (calls, seconds). Stops a runaway loop or an injected
+# instruction from hammering a risky tool.
+RATE_LIMITS: dict[str, RateLimiter] = {
+    "run_command":  RateLimiter(5, 60),
+    "launch_app":   RateLimiter(10, 60),
+    "open_file":    RateLimiter(20, 60),
+    "fill_form":    RateLimiter(10, 60),
+    "create_folder": RateLimiter(20, 60),
+}
+
+
+@lru_cache(maxsize=1)
+def _schemas() -> dict[str, dict]:
+    from agent.tools import TOOLS
+
+    return {t["function"]["name"]: t["function"].get("parameters") or {} for t in TOOLS}
+
+
 def execute_tool(name: str, args: dict | None) -> str:
     """Run a tool by name; errors are returned as text for the LLM to explain."""
     handler = TOOL_HANDLERS.get(name)
     if handler is None:
         logger.warning(f"[registry] Unknown tool: '{name}'")
         return f"Unknown tool “{name}”."
+    args = args if isinstance(args, dict) else {}
+    args, error = validate_args(_schemas().get(name, {}), args)
+    if error:
+        logger.warning(f"[registry] Tool {name} rejected: {error}")
+        return f"❌ {error}"
+    limiter = RATE_LIMITS.get(name)
+    if limiter and not limiter.allow():
+        audit("tool.rate_limited", tool=name, args=args)
+        return f"❌ Too many “{name}” calls in a short time. Please wait a minute."
     logger.info(f"[registry] Tool {name} args={args}")
     try:
-        return handler(args if isinstance(args, dict) else {}) or "Done."
+        result = handler(args) or "Done."
     except Exception as exc:
         logger.exception(f"[registry] Tool '{name}' raised: {exc}")
+        audit("tool.error", tool=name, args=args, error=exc)
         return f"❌ Action failed: {exc}"
+    if name not in READ_ONLY_TOOLS:
+        audit("tool", tool=name, args=args, result=result)
+    return result
